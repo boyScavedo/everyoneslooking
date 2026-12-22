@@ -1,6 +1,7 @@
 'use client';
 
 import { game, replay, view, onGameEvent } from '../game/run';
+import { settings } from './settings';
 
 const MASTER = 0.7;
 const WALK = 2.6;
@@ -19,6 +20,14 @@ const FILES = [
   'whisper-3.ogg',
   'whisper-4.ogg',
 ];
+/** The music button. A slow piece made of plain tones, so there is no file to load. */
+export const music = { on: true };
+export function toggleMusic(): void {
+  music.on = !music.on;
+  try { localStorage.setItem('everyoneslooking:music', music.on ? 'on' : 'off'); } catch { /* private window */ }
+}
+const BAR = 4.4; // seconds
+const CHORDS = [[110, 164.8, 261.6, 329.6], [87.3, 174.6, 220, 329.6], [130.8, 196, 246.9, 329.6], [98, 146.8, 246.9, 293.7]];
 const GOOD_NOTES = [392, 494, 587];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -27,6 +36,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 export function startSound(): () => void {
   const AC = typeof window === 'undefined' ? undefined : window.AudioContext;
   if (!AC) return () => {};
+  try { music.on = localStorage.getItem('everyoneslooking:music') !== 'off'; } catch { /* private window */ }
 
   let ctx: AudioContext | null = null;
   let out: {
@@ -36,6 +46,7 @@ export function startSound(): () => void {
     foot: GainNode;
     footSrc: AudioBufferSourceNode | null;
     birds: GainNode;
+    tune: GainNode;
     air: GainNode; // everything the fear makes louder, quiet by daylight
   } | null = null;
   const buffers = new Map<string, AudioBuffer>();
@@ -49,6 +60,8 @@ export function startSound(): () => void {
   let lastClip = 0;
   let goods = 0;
   let nextBeat = 0;
+  let nextBar = 0;
+  let bar = 0;
 
   const load = async (c: AudioContext, name: string) => {
     try {
@@ -66,7 +79,7 @@ export function startSound(): () => void {
     const src = ctx.createBufferSource();
     const g = ctx.createGain();
     src.buffer = buf;
-    g.gain.value = gain;
+    g.gain.value = gain * settings.sound;
     src.connect(g);
     if (pan) {
       const p = ctx.createStereoPanner();
@@ -86,7 +99,7 @@ export function startSound(): () => void {
     const g = ctx.createGain();
     src.buffer = buf;
     src.loop = true;
-    g.gain.value = gain;
+    g.gain.value = gain * settings.sound;
     src.connect(g);
     g.connect(to);
     src.start();
@@ -135,6 +148,14 @@ export function startSound(): () => void {
     if (!ctx || !out) return;
     const now = ctx.currentTime;
 
+    out.tune.gain.setTargetAtTime(music.on ? (ph === 'title' || day ? 1 : 0.55) * settings.music : 0, now, 0.25);
+    if (now >= nextBar) {
+      const chord = CHORDS[bar % 4], at = Math.max(now, nextBar) + 0.05;
+      chord.forEach((f, i) => tone(f, BAR * 1.15, i ? 0.035 : 0.07, out!.tune, at + i * 0.05));
+      [3, 2, 1, 2, 3, 1].forEach((n, i) => { if ((bar + i * 2) % 5) tone(chord[n] * 2, 0.9, 0.028, out!.tune, at + (i * BAR) / 6); });
+      nextBar = at - 0.05 + BAR;
+      bar += 1;
+    }
     out.birds.gain.setTargetAtTime(day ? 0.5 : 0, now, 0.15);
     out.air.gain.setTargetAtTime(day ? 0.1 : 1, now, 0.08);
 
@@ -176,6 +197,9 @@ export function startSound(): () => void {
     const air = c.createGain();
     bus.connect(air);
     air.connect(master);
+    const tune = c.createGain();
+    tune.gain.value = 0;
+    tune.connect(master);
     const sfx = c.createGain();
     sfx.connect(master);
     await Promise.all(FILES.map((f) => load(c, f)));
@@ -184,7 +208,7 @@ export function startSound(): () => void {
     loop('street-night-traffic.mp3', 0.12, bus);
     const birds = loop('replay-birds.mp3', 0, sfx);
     const foot = loop('footsteps-stone.mp3', 0, sfx);
-    out = { master, bus, sfx, foot: foot?.g ?? c.createGain(), footSrc: foot?.src ?? null, birds: birds?.g ?? c.createGain(), air };
+    out = { master, bus, tune, sfx, foot: foot?.g ?? c.createGain(), footSrc: foot?.src ?? null, birds: birds?.g ?? c.createGain(), air };
     raf = requestAnimationFrame(frame);
   };
 
@@ -198,6 +222,7 @@ export function startSound(): () => void {
 
   const onKey = (e: KeyboardEvent) => {
     onGesture();
+    if (e.code === 'KeyN' && !e.repeat) toggleMusic();
     if (e.code !== 'KeyM' || e.repeat) return;
     muted = !muted;
     if (ctx && out) out.master.gain.setTargetAtTime(muted ? 0 : MASTER, ctx.currentTime, 0.05);

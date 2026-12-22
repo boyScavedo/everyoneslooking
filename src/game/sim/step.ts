@@ -1,5 +1,5 @@
-import { DOOR, GATE_HALF, GATE_X, HALF, pushOut } from './map.ts';
-import type { BreathCycle, GameEvent, GameInput, GameState, Ghost, Mode, Outcome, Progress, Skill, Stranger } from '../../shared/types';
+import { DOOR, GATE_HALF, GATE_X, HALF, QUIET, pushOut } from './map.ts';
+import type { GameEvent, GameInput, GameState, Ghost, Mode, Outcome, Progress, Skill, Stranger } from '../../shared/types';
 
 const GHOST_X = [12, 24, 36, 50, 68, 82, 98, 117];
 const GATE = 7;
@@ -14,27 +14,30 @@ const SEE = 10;
 const STAY_REACH = 2.2;
 const BODY = 0.35;
 const BLOCK = 0.9; // nobody walks through the person in his path
-const WINDOW = 0.35; // seconds around the full ring that count as a good breath
+const TALK_TIME = 4; // seconds of the morning each reply takes
+
+const CALM = 40; // anxiety one quiet corner can take away
+/** at is the quiet corner he stands in, or -1. left is what each one can still take away. */
+export const corner = { at: -1, left: QUIET.map(() => CALM) };
 
 interface Hidden {
   exhausted: boolean; // breath hit 0: no running until 20
   prevAction: boolean;
-  full: number; // seconds held at full progress
-  started: boolean; // first breath in has begun
   vx: number; // velocity, eased toward the wanted one
   vz: number;
   side: number; // which way he last went around something, and when
   sideAt: number;
   leave: number; // seconds moving away without a break while staying
   rude: Set<string>; // ids of rude strangers, set by createRun
-  window: number;
+  honest: number; // anxiety an honest reply costs
+  warm: number; // how much he gave in this talk
   drain: number; // breath per second while running
   see: number;
   skills: Skill[];
 }
 
 // One run at a time: reset by createRun.
-let h: Hidden = { exhausted: false, prevAction: false, full: 0, started: false, vx: 0, vz: 0, side: 0, sideAt: -1, leave: 0, rude: new Set(), window: WINDOW, drain: 20, see: SEE, skills: [] };
+let h: Hidden = { exhausted: false, prevAction: false, vx: 0, vz: 0, side: 0, sideAt: -1, leave: 0, rude: new Set(), honest: 8, warm: 0, drain: 20, see: SEE, skills: [] };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 // Anxiety changes always stay within 0 to 100.
@@ -55,19 +58,20 @@ function mulberry32(a: number): () => number {
 export function createRun(opts: { seed: number; mode: Mode; strangers: Stranger[]; progress: Progress; thought?: number }): GameState {
   const rand = mulberry32(opts.seed);
   const { progress, thought } = opts;
+  corner.at = -1;
+  corner.left = QUIET.map(() => CALM);
   h = {
     exhausted: false,
     prevAction: false,
-    full: 0,
-    started: false,
     vx: 0,
     vz: 0,
     side: 0,
     sideAt: -1,
     leave: 0,
     rude: new Set(opts.strangers.filter((s) => s.kind === 'rude').map((s) => s.id)),
-    window: WINDOW + (progress.skills.includes('longerBreath') ? 0.15 : 0) + (thought === 1 ? -0.1 : thought === 2 ? 0.15 : 0),
-    drain: thought === 0 ? 14 : 20,
+    honest: thought === 1 ? 11 : thought === 2 ? 5 : 8,
+    warm: 0,
+    drain: (thought === 0 ? 14 : 20) * (progress.skills.includes('longerBreath') ? 0.7 : 1),
     see: thought === 1 ? 7.5 : SEE,
     skills: progress.skills,
   };
@@ -116,27 +120,31 @@ function avoid(state: GameState, g: Ghost, events: GameEvent[]): void {
   events.push({ t: state.elapsed, type: 'fled', strangerId: g.strangerId });
 }
 
-function resolve(state: GameState, g: Ghost, cyc: BreathCycle, good: boolean, events: GameEvent[]): void {
-  if (good) {
-    g.clarity = Math.min(3, g.clarity + 1) as Ghost['clarity'];
-    cyc.good += 1;
-    bump(state, 4 * g.size);
-  } else {
-    bump(state, 12 * g.size);
-  }
-  events.push({ t: state.elapsed, type: 'breath', strangerId: g.strangerId, good });
-  h.started = false;
-  h.full = 0;
-  if (cyc.good >= 3) {
-    g.mode = 'human';
-    g.clarity = 3;
-    bump(state, h.rude.has(g.strangerId) ? -10 : -25);
-    state.staying = null;
-    state.phase = 'street';
-    events.push({ t: state.elapsed, type: 'revealed', strangerId: g.strangerId });
-    return;
-  }
-  cyc.step = 'out';
+/** He says something: 0 honest, 1 light, 2 short. Honest costs the most now and gives the most back at the end. The third one ends the talk. */
+export function answer(state: GameState, kind: number): GameEvent[] {
+  const st = state.staying, g = state.ghosts.find((x) => x.strangerId === st?.strangerId);
+  if (!st || !g) return [];
+  const { cycle } = st;
+  cycle.good += 1;
+  h.warm = (cycle.good === 1 ? 0 : h.warm) + [2, 1, 0][kind];
+  g.clarity = Math.min(3, g.clarity + 1) as Ghost['clarity'];
+  state.elapsed += TALK_TIME;
+  bump(state, [h.honest, 3, 0][kind] * g.size);
+  const events: GameEvent[] = [{ t: state.elapsed, type: 'breath', strangerId: g.strangerId, good: true }];
+  if (cycle.good < 3) return events;
+  g.mode = 'human';
+  g.clarity = 3;
+  bump(state, -(h.rude.has(g.strangerId) ? 3 : 8) - 5 * h.warm);
+  state.staying = null;
+  state.phase = 'street';
+  events.push({ t: state.elapsed, type: 'revealed', strangerId: g.strangerId });
+  return events;
+}
+/** He walks out in the middle of a talk. */
+export function leave(state: GameState): GameEvent[] {
+  const events: GameEvent[] = [], g = state.ghosts.find((x) => x.strangerId === state.staying?.strangerId);
+  if (g) avoid(state, g, events);
+  return events;
 }
 
 export function step(state: GameState, input: GameInput, dt: number): GameEvent[] {
@@ -224,45 +232,16 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
     }
     if (!best && !state.therapistUsed && Math.abs(p.x - DOOR.x) < 1.8 && p.z < DOOR.z + 2) {
       const skill = h.skills.includes('longerBreath') ? null : 'longerBreath';
-      if (skill) h.window += 0.15;
+      if (skill) h.drain *= 0.7;
       bump(state, -40);
       state.breath = 100;
       state.elapsed += 15;
       state.therapistUsed = true;
       events.push({ t: state.elapsed, type: 'therapist', skill });
-    } else if (best && state.breath >= 30) {
+    } else if (best) {
       best.mode = 'stay';
-      state.staying = { strangerId: best.strangerId, cycle: { step: 'in', progress: 0, good: Math.min(2, best.clarity) } };
+      state.staying = { strangerId: best.strangerId, cycle: { step: 'in', progress: 0, good: 0 } };
       state.phase = 'stay';
-      h.full = 0;
-      h.started = false;
-    }
-  }
-
-  // Breath cycle.
-  const st = state.staying;
-  if (st) {
-    const g = state.ghosts.find((x) => x.strangerId === st.strangerId);
-    const cyc = st.cycle;
-    if (g && cyc.step === 'in') {
-      if (input.action) {
-        h.started = true;
-        cyc.progress = Math.min(1, cyc.progress + dt / 2);
-        if (cyc.progress >= 1) h.full += dt;
-        if (h.full > h.window) resolve(state, g, cyc, false, events);
-      } else if (h.started) {
-        if (cyc.progress < 0.15) {
-          // A tap: no breath, no anxiety.
-          cyc.progress = 0;
-          h.started = false;
-          h.full = 0;
-        } else {
-          resolve(state, g, cyc, cyc.progress >= 1 - h.window / 2 - 1e-9 && h.full <= h.window, events);
-        }
-      }
-    } else if (g) {
-      cyc.progress = Math.max(0, cyc.progress - dt / 2);
-      if (cyc.progress === 0) cyc.step = 'in';
     }
   }
 
@@ -296,7 +275,15 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
     g.z += clamp(clamp(p.z, -side, side) - g.z, -SIDESTEP * dt, SIDESTEP * dt);
     pushOut(g, BODY);
   }
-  if (!anyNear) bump(state, -1.5 * dt);
+  corner.at = QUIET.findIndex((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r);
+  if (corner.at >= 0 && corner.left[corner.at] > 0) {
+    const ease = Math.min(state.anxiety, 9 * dt, corner.left[corner.at]);
+    corner.left[corner.at] -= ease;
+    bump(state, -ease);
+  } else if (p.x > 6) {
+    // The closer to class, the harder each step gets. Standing still on the street does not help, only a quiet corner does.
+    if (moving && !state.staying) bump(state, (0.6 + 3.4 * (p.x / GATE_X)) * dt);
+  } else if (!anyNear) bump(state, -1.5 * dt);
 
   // Outcomes.
   state.anxiety = clamp(state.anxiety, 0, 100);

@@ -231,3 +231,24 @@ stateDiagram-v2
   results --> title: next morning
 ```
 
+## Menu, introduction and endings
+
+- The menu has Play, Endings and secrets, and Music (also key N). M mutes all sound.
+- The first day opens with four short introduction lines. Later days go straight to Sita's messages.
+- Seven endings, chosen by `endingOf()` in `src/content/story.ts`: the outcome, how many people he talked to, how often he reached class and how far he got. Five secrets. Found ones are kept in the browser.
+
+## Rising pressure and quiet corners
+
+- Walking raises anxiety by 0.6 a second at home and up to 4 a second at the gate. Standing still on the street changes nothing.
+- Three quiet corners (`QUIET` in `src/game/sim/map.ts`) take away 9 a second, 40 in total each per walk.
+
+## The group chat
+
+- Tab or P opens and closes the phone. He can answer a question with 1, 2 or 3 while the phone is open, but never writes first.
+- An answer takes away 8 anxiety. A question left open until the next message adds 4.
+- At 101 metres Sita tells everyone to put phones away and the group stops until class.
+
+## People in the background
+
+- Friends walk in groups of one to three and stop at each end, others stand in circles and take turns talking, some wait alone. They step around him, each other and every solid thing.
+- E says hi to the nearest one. That person turns to him, answers, keeps their own colours, and it takes away 3 anxiety once.

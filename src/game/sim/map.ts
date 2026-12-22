@@ -4,6 +4,13 @@ export const GATE_X = 118;
 export const GATE_HALF = 2.3; // half width of the opening in the college wall
 export const DOOR = { x: 60, z: -7.6 }; // the therapist's door
 
+/** Corners away from the crowd. Standing in one brings the fear down, until he has had enough of it. */
+export const QUIET = [
+  { name: 'Behind the fountain', x: 23, z: -6.9, r: 1.7 },
+  { name: 'Behind the tea cart', x: 65.2, z: 6.9, r: 1.7 },
+  { name: 'Under the last tree', x: 108.2, z: -6.4, r: 1.7 },
+];
+
 export type SolidKind = 'tree' | 'grove' | 'fountain' | 'bench' | 'table' | 'planter' | 'cart' | 'board';
 export interface Solid { kind: SolidKind; x: number; z: number; r: number }
 
