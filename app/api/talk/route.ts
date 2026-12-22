@@ -1,7 +1,7 @@
 import { buildMessages, readRequest, readTalk } from '../../../src/ai/talk';
 import { GATE_LINES, TALKS, strangers } from '../../../src/content/story';
 
-export const maxDuration = 15;
+export const maxDuration = 25;
 
 /** Tried in this order. One without a key is skipped, one that fails or is slow hands over to the next, and the saved talk is always last. */
 const chain = () => [
@@ -35,8 +35,8 @@ export async function POST(req: Request): Promise<Response> {
       const res = await fetch(p.url + '/chat/completions', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: 'Bearer ' + p.key },
-        body: JSON.stringify({ model: p.model, messages, temperature: 0.9, max_tokens: 1200 }),
-        signal: AbortSignal.timeout(4000),
+        body: JSON.stringify({ model: p.model, messages, temperature: 0.9, max_tokens: 2500 }),
+        signal: AbortSignal.timeout(7000),
       });
       if (!res.ok) throw new Error('answered ' + res.status);
       const talk = readTalk(((await res.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? '');

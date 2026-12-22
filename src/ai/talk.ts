@@ -1,10 +1,12 @@
 import type { Stranger } from '../shared/types';
 
 /** Three things he can say, and what the person says back to each. */
-export interface Talk {
+export interface Round {
   replies: [string, string, string];
   answers: [string, string, string];
 }
+/** A talk is three rounds. */
+export interface Talk { rounds: [Round, Round, Round] }
 
 /** Known ids and small numbers only. No text from the player ever reaches the model. */
 export interface TalkRequest {
@@ -33,25 +35,30 @@ export function readTalk(text: string): Talk | null {
     const three = (list: unknown, max: number) => {
       if (!Array.isArray(list) || list.length !== 3) return null;
       const out = list.map((s) => (typeof s === 'string' ? s.trim() : ''));
-      return out.every((s) => s && s.length <= max && !BANNED.test(s)) ? (out as Talk['replies']) : null;
+      return out.every((s) => s && s.length <= max && !BANNED.test(s)) ? (out as Round['replies']) : null;
     };
-    const replies = three(o.replies, 60);
-    const answers = three(o.answers, 110);
-    return replies && answers ? { replies, answers } : null;
+    if (!Array.isArray(o.rounds) || o.rounds.length !== 3) return null;
+    const rounds = o.rounds.map((r) => {
+      const replies = three(r?.replies, 60), answers = three(r?.answers, 110);
+      return replies && answers ? { replies, answers } : null;
+    });
+    return rounds.every((r) => r) ? { rounds: rounds as Talk['rounds'] } : null;
   } catch {
     return null;
   }
 }
 
 const SYSTEM = `You write spoken lines for "Everyone's Looking", a gentle game about social anxiety, set on a street in Nepal.
-A shy student in a pink flower shirt walks to class. He hears friendly remarks as attacks. He has just stayed, breathed, and heard what a person really said.
-Write three things he could say back, and what the person answers to each.
+A shy student in a pink flower shirt walks to class. He hears friendly remarks as attacks. He has just stopped in front of one person.
+Write a talk of three rounds. In each round give three things he could say, and what the person answers to each.
+In round 1 he still hears the attack and answers that. In round 2 it starts to sound friendly. In round 3 he understands what was really said.
+The replies of a round must make sense after any answer of the round before.
 Reply 1 is honest about being nervous. Reply 2 is light and a little funny. Reply 3 is very short and shy.
 None of the three is wrong. The person never judges him for his choice.
 Plain everyday English, like real people talk. Specific, warm, sometimes funny. No sayings, no life lessons, no advice, no therapy talk, no emojis, no quotation marks inside the lines.
 Replies: at most 45 characters. Answers: at most 90 characters.
 Never mention body, religion, caste, gender, self-harm, violence or death. A rude person stays mildly rude, never cruel.
-Return only JSON: {"replies":["","",""],"answers":["","",""]}`;
+Return only JSON: {"rounds":[{"replies":["","",""],"answers":["","",""]},{"replies":["","",""],"answers":["","",""]},{"replies":["","",""],"answers":["","",""]}]}`;
 
 export function buildMessages(who: Stranger, q: TalkRequest): { role: 'system' | 'user'; content: string }[] {
   const where = { lane: 'in the park', teaShop: 'at the tea yard', college: 'at the college' }[who.place];
@@ -61,7 +68,7 @@ export function buildMessages(who: Stranger, q: TalkRequest): { role: 'system' |
     `He heard: "${who.lines[0]}" What was really said: "${who.lines[3]}"`,
     `It is day ${q.day}. His fear right now is ${q.fear} of 100.`,
     q.known ? 'They have talked on an earlier day, and the person remembers him.' : 'They have never talked before.',
-    q.avoided ? `He walked around ${q.avoided} other people today before he stayed for this one.` : 'He has not avoided anybody today.',
+    q.avoided ? `He walked around ${q.avoided} other people today before he stopped for this one.` : 'He has not avoided anybody today.',
   ];
   return [{ role: 'system', content: SYSTEM }, { role: 'user', content: facts.join('\n') }];
 }
