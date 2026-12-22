@@ -7,7 +7,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { fx, game, found, replay, talk, tick, view } from '../game/run';
+import { fx, game, found, progress, replay, talk, tick, view } from '../game/run';
 import { LiveWorldHud } from '../ui/LiveHud';
 import { useLive } from '../ui/useLive';
 import { hero, warmth } from './cold';
@@ -18,10 +18,29 @@ import Extras from './Extras';
 import Effects from './Effects';
 const DIR = new THREE.Vector3(0, 5, 9).normalize();
 // The world of fear and the same street by daylight, for the replay.
-const FEAR = { sky: new THREE.Color(COLOURS.fog), sun: new THREE.Color('#E4F0FF'), power: 1.5, above: new THREE.Color('#DCEBF7'), below: new THREE.Color('#3A4450'), fill: 1.7 };
+const FEAR = { sky: new THREE.Color(COLOURS.fog).lerp(new THREE.Color('#C3CEDA'), 0.45), sun: new THREE.Color('#FFDDB0'), power: 2.5, above: new THREE.Color('#BFD6F0'), below: new THREE.Color('#3A4458'), fill: 1.15 };
 const DAY = { sky: new THREE.Color('#8CD0F5'), sun: new THREE.Color('#FFF1D6'), power: 2.8, above: new THREE.Color('#FFFFFF'), below: new THREE.Color('#B9A98C'), fill: 1.6 };
 const WALK = 2.6; // walk speed, as WALK in src/game/sim/step.ts
 const SPAN = 36; // shadow camera width in metres (left to right)
+const MIST = 12; // soft banks of mist that drift over the street
+/** 0 on the first morning, 1 when the air is clear. Every day and every ending helps. */
+const clearing = () => Math.min(1, 0.06 * (progress.day - 1) + 0.07 * found.length);
+function mistBanks() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!, soft = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  soft.addColorStop(0, 'rgba(255,255,255,1)'); soft.addColorStop(0.45, 'rgba(255,255,255,0.45)'); soft.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = soft; g.fillRect(0, 0, 128, 128);
+  const material = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: '#DCE6EF', transparent: true, depthWrite: false, fog: false });
+  const group = new THREE.Group();
+  for (let i = 0; i < MIST; i++) {
+    const m = new THREE.Sprite(material);
+    m.scale.set(11 + (i % 4) * 2, 2.6 + (i % 3) * 0.7, 1);
+    m.position.set(0, 1.1 + (i % 3) * 0.25, -3 - ((i * 5) % MIST) * 1.1);
+    group.add(m);
+  }
+  return { group, material };
+}
 const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Runs first, so the camera and people read the same tick.
 function Clock() {
@@ -32,9 +51,11 @@ function Clock() {
 function Rig({ level }: { level: number }) {
   const { gl, scene, camera, size } = useThree();
   const cam = camera as THREE.PerspectiveCamera;
-  const s = useMemo(() => ({ at: new THREE.Vector3(2, 1.2, 0), want: new THREE.Vector3(), look: new THREE.Vector3(), leadX: 0, leadZ: 0, dist: 12, fov: 40, title: 1, time: 0, day: null as boolean | null }), []);
+  const s = useMemo(() => ({ at: new THREE.Vector3(2, 1.2, 0), want: new THREE.Vector3(), look: new THREE.Vector3(), leadX: 0, leadZ: 0, dist: 12, fov: 40, title: 1, time: 0, day: NaN }), []);
   const moon = useMemo(() => { const l = new THREE.DirectionalLight('#CFE3F2', 1.9); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.normalBias = 0.05; Object.assign(l.shadow.camera, { left: -SPAN / 2, right: SPAN / 2, top: 16, bottom: -12, far: 60 }); return l; }, []);
   const sky = useMemo(() => new THREE.HemisphereLight(), []);
+  const mist = useMemo(mistBanks, []);
+  useEffect(() => () => { mist.material.map?.dispose(); mist.material.dispose(); }, [mist]);
   const { composer, bloom } = useMemo(() => {
     const c = new EffectComposer(gl, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 }));
     const b = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.6, 0.85);
@@ -57,8 +78,10 @@ function Rig({ level }: { level: number }) {
   useFrame((_, dt) => {
     const t = (s.time += dt);
     const day = game.phase === 'replay' || game.phase === 'results';
-    if (day !== s.day) {
-      s.day = day;
+    const clear = clearing();
+    const colour = day ? -1 : clear;
+    if (colour !== s.day) {
+      s.day = colour;
       const look = day ? DAY : FEAR;
       (scene.background as THREE.Color).copy(look.sky);
       (scene.fog as THREE.Fog).color.copy(look.sky);
@@ -67,6 +90,17 @@ function Rig({ level }: { level: number }) {
       sky.color.copy(look.above);
       sky.groundColor.copy(look.below);
       sky.intensity = look.fill;
+      if (!day) {
+        // The light warms up with the air, up to four fifths of real daylight.
+        const k = 0.8 * clear;
+        (scene.background as THREE.Color).lerp(DAY.sky, k);
+        (scene.fog as THREE.Fog).color.lerp(DAY.sky, k);
+        moon.color.lerp(DAY.sun, k);
+        moon.intensity += (DAY.power - look.power) * k;
+        sky.color.lerp(DAY.above, k);
+        sky.groundColor.lerp(DAY.below, k);
+        sky.intensity += (DAY.fill - look.fill) * k;
+      }
     }
     // Every ending he finds gives the whole world more of its colour back for good.
     warmth.value = day ? 1 : Math.min(1, 0.06 + 0.075 * found.length);
@@ -124,15 +158,19 @@ function Rig({ level }: { level: number }) {
     const tx = SPAN / moon.shadow.mapSize.x;
     const sx = Math.round(s.at.x / tx) * tx, sz = Math.round(s.at.z / tx) * tx;
     moon.target.position.set(sx, s.at.y, sz);
-    moon.position.set(sx + 9, 18, sz + 10);
+    moon.position.set(sx + 13, 15, sz + 8); // a low morning sun, so shadows are long
     moon.target.updateMatrixWorld();
     const fog = scene.fog as THREE.Fog;
     fog.near = day ? 60 : s.dist * 0.9;
-    fog.far = day ? 220 : 50 - 34 * fear + s.dist * 0.5;
-    composer.render(dt);
+    fog.far = day ? 220 : Math.max(16, 27 + 38 * clear - 14 * fear) + s.dist * 0.5;
+    mist.group.visible = !day && clear < 1 && level < 2;
+    mist.material.opacity = 0.34 * (1 - clear);
+    mist.group.children.forEach((m, i) => { m.position.x = s.at.x + ((((i * 7.3 + (reduced ? 0 : t * (0.25 + (i % 3) * 0.12)) - s.at.x) % 44) + 44) % 44) - 22; });
+    // The page at the end of a walk covers everything.
+    if (!ended) composer.render(dt);
     (window as unknown as { __stats: { calls: number; triangles: number } }).__stats = { calls: gl.info.render.calls, triangles: gl.info.render.triangles };
   }, 1);
-  return <><primitive object={moon} /><primitive object={sky} /></>;
+  return <><primitive object={moon} /><primitive object={sky} /><primitive object={mist.group} /></>;
 }
 /** Tells the scene that every model has loaded and had two seconds to compile its shaders. */
 function Warm({ done }: { done: () => void }) {

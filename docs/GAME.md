@@ -136,7 +136,7 @@ All three ends lead to the reality replay. Restart takes under 2 seconds.
 ## Reality replay (never cut)
 
 - The run is recorded at 10 samples per second.
-- Afterwards the game shows at most 3 moments of 5 seconds each, chosen by score:
+- Afterwards the game shows one moment for everybody the player met, in the order it happened. It lasts 5 seconds, plus 1 second for every line of a talk, and shows what both really said. Space goes to the next one, Escape skips all. If one person has several moments, the best score wins:
 
 | Moment | Score |
 |---|---|
@@ -145,9 +145,9 @@ All three ends lead to the reality replay. Restart takes under 2 seconds.
 | Flee from any other stranger | 3 |
 | Reveal | 2 |
 
-- If fewer moments exist, show fewer.
 - Each moment uses the same positions, but in bright daylight, from a high security-camera angle. Everyone is human, and the true sentences appear as subtitles.
-- Space skips the replay.
+- The street starts in fog under a low sun. The air clears with every day and every ending found, and the colours come back with every ending.
+- A person the player talks to on several days looks less like a ghost each time, until the face is friendly.
 - After the moments, the results screen shows how the day ended, one quiet achievement, the faces met and the witnesses' group chat with 4 to 6 messages. Today saved lines are filled in from what really happened. AI writing them is **not built yet**, for example "bro jumped a bench because I said hi".
 
 ## Coming back
@@ -211,7 +211,7 @@ Seven beats. Each one lists what the player sees, what the player does, and what
 | 4. First stay | The ghost in front and three things to say | Stands within 2.2 m and presses Space | The street stops. Each reply makes one more part of the sentence true. |
 | 5. Therapist | A warm lit window and a door at x = 60 | Walks to the door and presses Space | Anxiety -40, breath full, 15 s of the clock is used. The first visit teaches Longer breath. |
 | 6. Going home | Anxiety near 100, the street closing in | Keeps running or stands still | At 100 he goes home. The run ends and the replay starts. |
-| 7. Replay | Daylight, a high camera, the three best moments | Watches, or presses Space to skip | Subtitles show the true sentences. The group chat shows what the witnesses said. Restart is under 2 seconds. |
+| 7. Replay | Daylight, a high camera, one moment for everybody he met | Watches, or presses Space for the next one | Subtitles show the true sentences. The group chat shows what the witnesses said. Restart is under 2 seconds. |
 
 ## Phase states
 

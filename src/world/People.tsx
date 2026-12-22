@@ -5,7 +5,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { game, strangers, talk, view, onGameEvent } from '../game/run';
+import { bond, game, strangers, talk, view, onGameEvent } from '../game/run';
 import { circles } from './cold';
 import { ghostFace, hideFeatures, scaredFace } from './face';
 import { ghostMaterial, markShirt, shirtMaterial, skinMaterial } from './materials';
@@ -194,7 +194,8 @@ function Hero() {
 
 
 /** The mask softens with every good breath. Child order comes from ghostFace: socket, pupil, socket, pupil, mouth. */
-function setCalm(face: THREE.Group, calm: number) {
+function setCalm(face: THREE.Group, calm: number, friend: boolean) {
+  face.children.forEach((c, i) => { c.visible = i < 5 !== friend; });
   for (const i of [0, 2]) {
     face.children[i].scale.y = 1 - 0.45 * calm;
     face.children[i].position.y = 0.47 * 0.45 * calm;
@@ -205,10 +206,16 @@ function setCalm(face: THREE.Group, calm: number) {
 }
 
 /** Prachi's ghost material plus an opacity, so one ghost can step back alone. */
-function fadingGhost(height: number): THREE.ShaderMaterial {
+const TINTS = ['#c9705a', '#6f8f5a', '#e0a63f', '#c2517a', '#b4622d', '#7a63b8', '#2f8d79', '#d9608c'];
+function fadingGhost(height: number, tint: string): THREE.ShaderMaterial {
   const m = ghostMaterial(height);
   m.uniforms.uOpacity = { value: 1 };
-  m.fragmentShader = m.fragmentShader.replace('uniform vec3 uRim;', 'uniform vec3 uRim;\nuniform float uOpacity;').replace('* feet)', '* feet * uOpacity)');
+  m.uniforms.uKnown = { value: 0 }; // 0 cold glass, 1 nearly the person he knows
+  m.uniforms.uTint = { value: new THREE.Color(tint) };
+  m.fragmentShader = m.fragmentShader
+    .replace('uniform vec3 uRim;', 'uniform vec3 uRim;\nuniform float uOpacity;\nuniform float uKnown;\nuniform vec3 uTint;')
+    .replace('mix(vec3(0.07, 0.1, 0.15), uRim * 1.2, rim)', 'mix(mix(vec3(0.07, 0.1, 0.15), uTint * (0.7 + 0.3 * vUp), uKnown), uRim * 1.2, rim * (1.0 - 0.45 * uKnown))')
+    .replace('(0.72 + 0.28 * rim) * feet)', 'mix(0.72 + 0.28 * rim, 0.96, uKnown) * max(feet, uKnown) * uOpacity)');
   return m;
 }
 const COLD_RIM = new THREE.Color('#CFE3F2'), WARM_RIM = new THREE.Color('#FFE0B0');
@@ -246,7 +253,7 @@ function Stranger({ index }: { index: number }) {
   const mark = useRef<THREE.Mesh>(null);
   const headOriginal = useRef<THREE.BufferGeometry | null>(null);
   const headGhost = useRef<THREE.BufferGeometry | null>(null);
-  const ghostMat = useMemo(() => fadingGhost(scene.userData.height), [scene]);
+  const ghostMat = useMemo(() => fadingGhost(scene.userData.height, TINTS[index % TINTS.length]), [scene, index]);
   useEffect(() => () => ghostMat.dispose(), [ghostMat]);
 
   const applyMaterials = (human: boolean) => {
@@ -313,8 +320,10 @@ function Stranger({ index }: { index: number }) {
     ghostMat.uniforms.uOpacity.value = alpha.current;
     if (!REDUCED) ghostMat.uniforms.uTime.value = t;
     face.children.forEach((c) => { ((c as THREE.Mesh).material as THREE.Material).opacity = alpha.current; });
-    calm.current += (gh.clarity / 3 - calm.current) * (1 - Math.exp(-5 * h));
-    setCalm(face, calm.current);
+    const known = bond(s.id);
+    calm.current += (Math.max(gh.clarity / 3, known) - calm.current) * (1 - Math.exp(-5 * h));
+    setCalm(face, calm.current, known >= 0.6);
+    ghostMat.uniforms.uKnown.value = known;
     ghostMat.uniforms.uRim.value.lerpColors(COLD_RIM, WARM_RIM, calm.current);
 
     // A restart puts everyone back to a ghost at once.
@@ -372,7 +381,7 @@ function Stranger({ index }: { index: number }) {
     const flinch = REDUCED ? 1 : 1 + 0.08 * (flinchT.current / 0.25);
     const sx = (onGround ? 2 - reveal : 1) * flinch;
     // A ghost is stretched tall and looms. Every good breath makes it more like a person.
-    const loom = showHuman ? 0 : 1 - 0.7 * calm.current;
+    const loom = showHuman ? 0 : (1 - 0.7 * calm.current) * (1 - known);
     b.scale.set(sx, reveal * flinch * (1 + (talk.id === s.id ? 0.1 : 0.35) * loom), sx);
     b.rotation.x = tiltAmt.current + 0.2 * loom;
     b.rotation.z = Math.sin(t * 0.9 + index) * 0.08 * swayAmt.current;
