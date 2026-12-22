@@ -4,7 +4,7 @@ This file describes the AI part of the game. Role 3 (AI, story and submission le
 
 ## Rules
 
-- One call for each talk, made while he breathes, so nobody waits for it. At most 8 in a run.
+- One call for each talk, made while he walks up to the person, so nobody waits for it. At most 8 in a run.
 - No free text from the player ever reaches the model. Requests contain only known ids, enums and bounded numbers. The endpoint cannot be used as a free chatbot.
 - Every request and answer is checked by `readRequest` and `readTalk` in `src/ai/talk.ts`.
 - Each provider has 4 seconds. Then the next one is asked, and the saved lines are always last.
