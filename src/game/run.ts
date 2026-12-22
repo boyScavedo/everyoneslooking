@@ -59,6 +59,7 @@ export function nextIntro(): void {
   if (++door.intro >= INTRO.length) { door.intro = -1; door.open = true; }
 }
 export function toMenu(): void { newDay(); door.open = false; }
+export function nextMorning(): void { newDay(); door.open = true; }
 
 /** Endings and secrets he has found, kept between visits. */
 export const found: string[] = [];
@@ -244,6 +245,7 @@ const STEP = 1 / 60;
 const PREVENT = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
 const keys = new Set<string>();
 let acc = 0;
+let tapped = false; // a quick tap of Space between two frames still counts
 
 declare global {
   interface Window {
@@ -257,7 +259,7 @@ function readInput(): GameInput {
     moveX: (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0),
     moveZ: (held('KeyS', 'ArrowDown') ? 1 : 0) - (held('KeyW', 'ArrowUp') ? 1 : 0),
     run: held('ShiftLeft', 'ShiftRight'),
-    action: keys.has('Space'),
+    action: keys.has('Space') || tapped,
   };
 }
 
@@ -275,6 +277,7 @@ export function tick(dt: number): void {
     prev = spots();
     const live = game.phase !== 'ended';
     const now = step(game, readInput(), STEP);
+    tapped = false;
     const over = live && (game.phase as string) === 'ended';
     if (live && ((sinceFrame += STEP) >= 0.0999 || over)) { sinceFrame = 0; record(); }
     events.push(...now);
@@ -340,7 +343,7 @@ function onKeyDown(e: KeyboardEvent): void {
     else if (talk.round < 3) { if (pick >= 0) say(pick); }
     else if (go) endTalk();
   } else if (game.phase === 'results') {
-    if (go) { newDay(); door.open = true; } // next morning
+    if (go) nextMorning();
     else if (e.code === 'KeyR') restart();
     else if (e.code === 'Escape') toMenu();
   } else if (game.phase === 'replay') {
@@ -349,7 +352,8 @@ function onKeyDown(e: KeyboardEvent): void {
   } else if (game.phase === 'ended') {
     if (e.code === 'KeyR') restart();
     else if (go && endT > 0.8) startReplay();
-  } else if (e.code === 'Tab' || e.code === 'KeyP') togglePhone();
+  } else if (e.code === 'Space') tapped = true;
+  else if (e.code === 'Tab' || e.code === 'KeyP') togglePhone();
   else if (e.code === 'KeyE') { if (!game.staying && greet(HELLOS)) game.anxiety = Math.max(0, game.anxiety - 3); }
   else if (pick >= 0) text(pick);
 }

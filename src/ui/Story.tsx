@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { CAPTIONS, ENDINGS, ENDING_LIST, FINALE, INTRO, PLACES, SECRETS, THOUGHTS, morning, type Found } from '../content/story';
-import { begin, door, endTalk, forget, found, game, nextIntro, onGameEvent, progress, replay, restart, say as reply, strangers, talk, toMenu } from '../game/run';
+import { begin, door, endTalk, forget, found, game, nextIntro, nextMorning, onGameEvent, progress, replay, restart, say as reply, strangers, talk, toMenu } from '../game/run';
 import { crowd } from '../game/crowd';
 import { DOOR } from '../game/sim/map';
 import { corner } from '../game/sim/step';
@@ -188,24 +188,24 @@ function Replay() {
   );
 }
 
-/** How it ended today, what he found, and what the group writes about it. */
+/** How it ended today, and what the group writes about it. */
 function Results() {
   const end = ENDING_LIST.find((e) => e.id === replay.ending) ?? ENDING_LIST[1];
-  const secrets = SECRETS.filter((s) => replay.fresh.includes(s.id));
+  const secret = SECRETS.find((s) => replay.fresh.includes(s.id));
   return (
     <section className="st-results">
-      <div className="st-card">
-        <div className="st-pic"><Picture id={end.id} /></div>
-        <p className="st-day">Day {progress.day - 1}. {ENDINGS[replay.outcome]}</p>
+      <div className="st-pic"><Picture id={end.id} /></div>
+      <div className="st-tale">
+        <p className="st-day">Day {progress.day - 1}{replay.fresh.includes(end.id) && <b>New ending</b>}</p>
         <h2>{end.name}</h2>
-        <p className="st-end">{end.text}</p>
-        {replay.finale ? FINALE.map((line) => <p key={line}>{line}</p>) : <p>{replay.quiet} You know {replay.faces} of the {strangers.length} people on this street by name.</p>}
-        {replay.fresh.includes(end.id) && <p className="st-new">New ending. {found.filter((id) => ENDING_LIST.some((e) => e.id === id)).length} of {ENDING_LIST.length} found.</p>}
-        {secrets.map((s) => <p key={s.id} className="st-new">Secret: {s.name}. {s.text}</p>)}
-        <p className="st-next"><Key>Enter</Key>Next morning</p>
-        <p className="st-more"><Key>R</Key>Walk again <button type="button" onClick={toMenu}><Key>Esc</Key>Menu</button></p>
+        {replay.finale ? FINALE.map((line) => <p key={line}>{line}</p>) : <p>{end.text}</p>}
+        {secret && <p className="st-new">Secret found: {secret.name}</p>}
+        <ul aria-label="Class group">{replay.chat.slice(-2).map((m) => <li key={m.text}><b>{m.from}</b>{m.text}</li>)}</ul>
+        <nav>
+          <button type="button" className="st-play" onClick={(e) => { e.currentTarget.blur(); nextMorning(); }}>Next morning</button>
+          <button type="button" onClick={toMenu}>Menu</button>
+        </nav>
       </div>
-      <div className="ph"><Chat stagger title="Class group" sub="Sita, Maya, Hari and 6 more" time="10:41" messages={replay.chat} /></div>
     </section>
   );
 }
