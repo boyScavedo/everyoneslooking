@@ -259,4 +259,5 @@ stateDiagram-v2
 - On the street, high anxiety darkens the edges, brings watching eyes and shows "Everyone's looking."
 - Each person you turn human makes the walk 10% calmer. After three people the words become a question, after five an exclamation, and the eyes smile.
 - The menu changes with pride: every person you know adds 1 and every arrival adds 2, out of 10. The crowd gets its colour back and the title ends in "?" and then "!".
+- The player can type to the class group at any time, but Send never works: a thought such as "I can't do it." appears and the words delete themselves. Only answers to a question are sent.
 - Street sounds play only on the street and, quietly, in the replay. The menu, the morning and the results keep the music only.

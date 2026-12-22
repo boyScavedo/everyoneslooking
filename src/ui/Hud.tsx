@@ -1,4 +1,5 @@
 import type { HudState } from './hudState';
+import { Compose } from './Compose';
 import { Chat, wallClock, type Message } from './Phone';
 
 /** Ten minutes on the phone run out in 180 real seconds. */
@@ -51,7 +52,7 @@ export function Hud({ view, messages = [], options, onPick, open = false, unread
               <div className="ph-foot">
                 {options && !closed
                   ? options.map((text, i) => <button key={text} type="button" onClick={() => onPick?.(i)}><span>{i + 1}</span>{text}</button>)
-                  : <p>{closed ? 'Phones away. They want you to come in.' : 'You never write first. Wait for a question.'}</p>}
+                  : closed ? <p>Phones away. They want you to come in.</p> : <Compose open={open} />}
               </div>
             }
           />
