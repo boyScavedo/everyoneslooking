@@ -5,7 +5,8 @@ import type { Group } from 'three';
 import { Hud } from './Hud';
 import { WorldHud } from './WorldHud';
 import type { HudState } from './hudState';
-import { game, strangers, view } from '../game/run';
+import { FEED } from '../content/story';
+import { game, phone, strangers, talk, text, view } from '../game/run';
 import { useLive } from './useLive';
 
 // Prachi's HUD, fed by the real game.
@@ -15,7 +16,8 @@ const walking = () => game.phase === 'street' || game.phase === 'stay' || game.p
 /** Anxiety and the phone. Place over the canvas. */
 export function LiveHud() {
   const live = useLive(() => walking() && { ...NONE, elapsed: Math.floor(game.elapsed * 3.34) / 3.34, anxiety: Math.round(game.anxiety) });
-  return live ? <Hud view={live} /> : null;
+  const chat = useLive(() => ({ all: phone.messages.map((m, key) => ({ key, from: m.from, text: m.text })).slice(-6), ask: talk.id ? -1 : phone.ask }));
+  return live ? <Hud view={live} messages={chat.all} options={FEED[chat.ask]?.options} onPick={text} /> : null;
 }
 
 const HEAR = 9; // metres
@@ -54,7 +56,7 @@ export function LiveWorldHud() {
       if (!on) return;
       if (stay) { if (g.strangerId === stay.strangerId) best = i; return; }
       const fresh = human && game.elapsed - since.current[i] < LINGER;
-      if (human && !fresh) return;
+      if ((human && !fresh) || g.mode === 'follow') return; // someone he avoided says nothing more
       const d = fresh ? 0 : Math.hypot(g.x - p.x, g.z - p.z);
       if (d < near) { near = d; best = i; }
     });

@@ -140,13 +140,14 @@ test('rule 7: leaving needs 0.3 s of moving without a break', () => {
   assert.equal(s.ghosts[0].mode, 'follow');
 });
 
-test('rule 8: each flee from another ghost adds 0.25 to the gate ghost, max 2', () => {
+test('rule 8: walking out of a talk costs 12 and makes the gate harder, max 2', () => {
   const s = fresh();
   put(s, 0, 30.5, 0);
   step(s, mk({ action: true }), DT);
   run(s, mk({ moveX: -1 }), 0.4);
   assert.ok(Math.abs(s.ghosts[7].size - 1.25) < 1e-9);
-  assert.ok(s.ghosts[0].size > 1, 'fled ghost grows too');
+  assert.ok(s.ghosts[0].size > 1, 'the avoided one grows too');
+  assert.ok(s.anxiety > 11 && s.anxiety < 13);
 });
 
 test('rule 9: reveal drops anxiety 10 for rude, 25 otherwise', () => {
@@ -192,35 +193,35 @@ test('rule 10: therapist spot, once', () => {
   assert.equal(again.filter((e) => e.type === 'therapist').length, 0);
 });
 
-test('rule 11: ghosts push apart, faced one stays put, distance 0 is safe', () => {
+test('rule 11: someone steps into his path, he can squeeze past once, nobody follows', () => {
+  for (const runs of [false, true]) {
+    const s = fresh();
+    put(s, 0, 38, 0.8);
+    let t = 0, ev = [];
+    while (s.player.x < 38 && t < 20) { ev.push(...step(s, mk({ moveX: 1, run: runs }), DT)); t += DT; }
+    const straight = 8 / (runs ? 5.2 : 2.6);
+    assert.ok(t > straight + 0.2, 'really in the way');
+    assert.ok(t < straight + 4, 'never stuck, took ' + t.toFixed(1));
+    ev.push(...run(s, mk({ moveX: 1 }), 2));
+    assert.equal(ev.filter((e) => e.type === 'fled').length, 1);
+    const x = s.ghosts[0].x;
+    run(s, mk({ moveX: 1 }), 3);
+    assert.equal(s.ghosts[0].x, x, 'stays behind');
+  }
+});
+
+test('rule 12: after the talk the person steps out of the middle', () => {
   const s = fresh();
-  put(s, 0, 60, 0);
-  put(s, 2, 60.5, 0);
-  step(s, mk(), DT);
-  const d = Math.hypot(s.ghosts[2].x - s.ghosts[0].x, s.ghosts[2].z - s.ghosts[0].z);
-  assert.ok(d >= 1.3 - 1e-9, 'pushed to 1.3 m');
-  assertSane(s);
-
-  const f = fresh();
-  put(f, 0, 30.5, 0);
-  put(f, 2, 30.5, 1);
-  step(f, mk({ action: true }), DT);
-  assert.equal(f.staying?.strangerId, 'kind1');
-  run(f, mk({ action: true }), 0.1);
-  assert.equal(f.ghosts[0].x, 30.5);
-  assert.equal(f.ghosts[0].z, 0);
-  assert.ok(Math.hypot(f.ghosts[2].x - 30.5, f.ghosts[2].z) >= 1.3 - 1e-9);
-
-  const z = fresh();
-  put(z, 0, 60, 0);
-  put(z, 2, 60, 0);
-  step(z, mk(), DT);
-  assertSane(z);
-  assert.ok(Math.hypot(z.ghosts[2].x - z.ghosts[0].x, z.ghosts[2].z - z.ghosts[0].z) >= 1.3 - 1e-9);
+  put(s, 0, 32, 0.1);
+  s.ghosts[0].mode = 'human';
+  run(s, mk(), 3);
+  assert.ok(Math.abs(s.ghosts[0].z) >= 2.3);
 });
 
 test('scripted: facing the gate ghost through three good breaths reaches class', () => {
   const s = fresh();
+  s.ghosts.forEach((g) => { g.mode = 'human'; });
+  s.ghosts[7].mode = 'drift';
   put(s, 7, 117, 0);
   s.player.x = 115.5;
   for (let k = 0; k < 3; k++) {

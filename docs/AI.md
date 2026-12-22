@@ -4,12 +4,18 @@ This file describes the AI part of the game. Role 3 (AI, story and submission le
 
 ## Rules
 
-- Two AI calls per story run, and one per daily run. There is never a call during play.
+- One call for each talk, made while he breathes, so nobody waits for it. At most 8 in a run.
 - No free text from the player ever reaches the model. Requests contain only known ids, enums and bounded numbers. The endpoint cannot be used as a free chatbot.
-- Every request and response is checked with zod.
-- Each request has a 6 second limit. If the model is slow, the game answers with saved lines.
+- Every request and answer is checked by `readRequest` and `readTalk` in `src/ai/talk.ts`.
+- Each provider has 4 seconds. Then the next one is asked, and the saved lines are always last.
 - The key is only in a local env file and in Vercel settings. It is never in the repo, never with `NEXT_PUBLIC_`, and never in a chat with an agent.
 - Without a key the game runs fully on saved lines.
+
+## Route: POST /api/talk (built)
+
+Request: `{ id, day, fear, avoided, arrivals, known }`, checked by `readRequest`. Response: `{ replies: [3 lines], answers: [3 lines] }`. The header `x-source` is `ai` or `saved`, and `x-provider` names the provider.
+
+The two routes below are **not built yet**.
 
 ## Route: POST /api/strangers
 
@@ -101,13 +107,14 @@ Example response (the text is a placeholder):
 
 ## Provider
 
-- Any OpenAI-compatible chat endpoint, called with plain fetch. No SDK.
-- Server variables: `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`.
-- Role 3 checks the current free limits before choosing, and writes the result in the table below.
+OpenAI-compatible chat endpoints, called with plain fetch in `app/api/talk/route.ts`. A provider without a key is skipped. Set the keys in Vercel (Settings, Environment Variables), then redeploy.
 
-| Provider | Free limits (checked on date) | Chosen |
-|---|---|---|
-| | | |
+| Order | Provider | Key | Model if none is set | Other model |
+|---|---|---|---|---|
+| 1 | Groq | `GROQ_API_KEY` | `openai/gpt-oss-120b` | `GROQ_MODEL` |
+| 2 | Mistral | `MISTRAL_API_KEY` | `mistral-small-latest` | `MISTRAL_MODEL` |
+| 3 | OpenRouter | `OPENROUTER_API_KEY` | `openrouter/free` | `OPENROUTER_MODEL` |
+| 4 | Saved lines | none | | |
 
 ## Rate limit
 

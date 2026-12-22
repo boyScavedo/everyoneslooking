@@ -5,7 +5,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { game, strangers, view, onGameEvent } from '../game/run';
+import { game, strangers, talk, view, onGameEvent } from '../game/run';
 import { circles } from './cold';
 import { ghostFace, hideFeatures, scaredFace } from './face';
 import { ghostMaterial, markShirt, shirtMaterial } from './materials';
@@ -13,7 +13,7 @@ import { ghostMaterial, markShirt, shirtMaterial } from './materials';
 const PERSON_HEIGHT = 1.75; // same people as Person.tsx: size, faces and ghost look
 const CHIN_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.22); // faces read from the high camera
 
-function useClone(modelId: string, makeFace: () => THREE.Group) {
+export function useClone(modelId: string, makeFace: () => THREE.Group) {
   const gltf = useGLTF('/models/people/' + modelId + '.glb');
   const scene = useMemo(() => {
     const s = SkeletonUtils.clone(gltf.scene) as THREE.Group;
@@ -142,7 +142,8 @@ function Hero() {
     const sq = squash.current / 0.2;
     // In a stay he turns to the ghost. Otherwise he faces where he goes, a little toward the camera on the sides.
     const st = game.staying;
-    const idx = st ? strangers.findIndex((s) => s.id === st.strangerId) : -1;
+    const facing = st?.strangerId ?? talk.id;
+    const idx = facing ? strangers.findIndex((s) => s.id === facing) : -1;
     const want = idx >= 0 ? Math.atan2(view.ghosts[idx].x - p.x, view.ghosts[idx].z - p.z) : game.player.heading - 0.3 * Math.sin(game.player.heading);
     const turned = wrap(want - turn.current) * (1 - Math.exp(-13 * h));
     turn.current = wrap(turn.current + turned);
@@ -242,6 +243,7 @@ function Stranger({ index }: { index: number }) {
   const swayAmt = useRef(0);
   const flinchT = useRef(0);
   const alpha = useRef(1);
+  const mark = useRef<THREE.Mesh>(null);
   const headOriginal = useRef<THREE.BufferGeometry | null>(null);
   const headGhost = useRef<THREE.BufferGeometry | null>(null);
   const ghostMat = useMemo(() => fadingGhost(scene.userData.height), [scene]);
@@ -339,11 +341,17 @@ function Stranger({ index }: { index: number }) {
       applyMaterials(showHuman);
     }
     // Turn to the hero once revealed, otherwise to his heading.
-    const walks = day && speed > 0.3 && speed < 12;
+    const walks = (day || phase.current === 'human') && speed > 0.3 && speed < 12;
     const want = walks ? goes : onGround ? Math.atan2(p.x - vg.x, p.z - vg.z) : gh.heading * 0.55;
     turnT.current += wrap(want - turnT.current) * (1 - Math.exp(-6 * h));
     g.position.set(vg.x, 0, vg.z);
     g.rotation.y = turnT.current;
+    if (mark.current) {
+      // The ring on the ground: this one is in his path and can be talked to.
+      mark.current.visible = (gh.mode === 'drift' || gh.mode === 'approach') && game.phase === 'street';
+      mark.current.position.set(vg.x, 0.05, vg.z);
+      mark.current.scale.setScalar(REDUCED ? 1 : 1 + 0.08 * Math.sin(t * 4));
+    }
 
     // Size eases with a small overshoot: a spring, about 0.3 s.
     const size = ended ? Math.min(gh.size, 1) : gh.size;
@@ -374,7 +382,7 @@ function Stranger({ index }: { index: number }) {
       greeting.current = true;
       play('emote-yes', 1, true);
     }
-    if (!greeting.current || day) {
+    if (!greeting.current || walks) {
       if (walks) play('walk', clampRate(speed / 1.6));
       else play(showHuman ? 'idle' : 'holding-both');
     }
@@ -382,11 +390,17 @@ function Stranger({ index }: { index: number }) {
   });
 
   return (
-    <group ref={group}>
-      <group ref={body}>
-        <primitive object={scene} />
+    <>
+      <mesh ref={mark} rotation-x={-Math.PI / 2}>
+        <ringGeometry args={[0.72, 0.88, 40]} />
+        <meshBasicMaterial color="#ffc46b" transparent opacity={0.9} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <group ref={group}>
+        <group ref={body}>
+          <primitive object={scene} />
+        </group>
       </group>
-    </group>
+    </>
   );
 }
 

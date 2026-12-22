@@ -43,14 +43,14 @@ export function pickMoments(frames: ReplayFrame[], events: GameEvent[], stranger
 }
 
 const FLED = [
-  (line: string) => `I said "${line}" and bro just RAN`,
+  (line: string) => `I said "${line}" and he walked right around me`,
   (line: string) => `all I said was "${line}"`,
-  () => 'is it my face? he went full sprint',
+  () => 'is it my face? he took the long way around',
 ];
 const STAYED = [
-  () => 'he stopped, took three breaths, and we talked. nice kid',
-  () => 'he was so nervous. he stayed anyway. respect',
-  () => 'we said hi. that was it. it was nice',
+  () => 'we talked for a bit. he is funny',
+  () => 'his hands were shaking but he talked to me',
+  () => 'finally said hi to him today',
 ];
 const LAST: Record<Outcome, string> = {
   class: 'he made it to class, I saw him go in',

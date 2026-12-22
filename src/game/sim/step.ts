@@ -5,26 +5,26 @@ const GHOST_X = [12, 24, 36, 50, 68, 82, 98, 117];
 const GATE = 7;
 const WALK = 2.6;
 const RUN = 5.2;
-const FOLLOW = 2.9;
-const APPROACH = 2;
-const DRIFT = 0.3;
-const STOP = 1.4;
+const SIDESTEP = 1.2; // how fast someone steps into his path
+const PASSED = 0.9; // metres behind him that count as avoided
+const AVOID_COST = 12;
+const ASIDE = 2.4; // a person he talked to clears the middle of the way
 const NEAR = 5;
 const SEE = 10;
-const FAR = 7;
 const STAY_REACH = 2.2;
-const SPACE = 1.3;
 const BODY = 0.35;
+const BLOCK = 0.9; // nobody walks through the person in his path
 const WINDOW = 0.35; // seconds around the full ring that count as a good breath
 
 interface Hidden {
   exhausted: boolean; // breath hit 0: no running until 20
   prevAction: boolean;
-  close: Set<string>; // ghosts that came within 5 m
   full: number; // seconds held at full progress
   started: boolean; // first breath in has begun
   vx: number; // velocity, eased toward the wanted one
   vz: number;
+  side: number; // which way he last went around something, and when
+  sideAt: number;
   leave: number; // seconds moving away without a break while staying
   rude: Set<string>; // ids of rude strangers, set by createRun
   window: number;
@@ -34,7 +34,7 @@ interface Hidden {
 }
 
 // One run at a time: reset by createRun.
-let h: Hidden = { exhausted: false, prevAction: false, close: new Set(), full: 0, started: false, vx: 0, vz: 0, leave: 0, rude: new Set(), window: WINDOW, drain: 20, see: SEE, skills: [] };
+let h: Hidden = { exhausted: false, prevAction: false, full: 0, started: false, vx: 0, vz: 0, side: 0, sideAt: -1, leave: 0, rude: new Set(), window: WINDOW, drain: 20, see: SEE, skills: [] };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 // Anxiety changes always stay within 0 to 100.
@@ -58,11 +58,12 @@ export function createRun(opts: { seed: number; mode: Mode; strangers: Stranger[
   h = {
     exhausted: false,
     prevAction: false,
-    close: new Set(),
     full: 0,
     started: false,
     vx: 0,
     vz: 0,
+    side: 0,
+    sideAt: -1,
     leave: 0,
     rude: new Set(opts.strangers.filter((s) => s.kind === 'rude').map((s) => s.id)),
     window: WINDOW + (progress.skills.includes('longerBreath') ? 0.15 : 0) + (thought === 1 ? -0.1 : thought === 2 ? 0.15 : 0),
@@ -78,7 +79,7 @@ export function createRun(opts: { seed: number; mode: Mode; strangers: Stranger[
     return {
       strangerId: id,
       x,
-      z: i === GATE ? 0 : rand() * 9 - 4.5,
+      z: i === GATE ? 0 : rand() * 3 - 1.5,
       heading: rand() * Math.PI * 2,
       size: ran ? 1.35 : known ? 0.85 : 1,
       mode: 'drift',
@@ -101,8 +102,9 @@ export function createRun(opts: { seed: number; mode: Mode; strangers: Stranger[
   };
 }
 
-function fleeGhost(state: GameState, g: Ghost, events: GameEvent[]): void {
-  bump(state, -15);
+/** He got around someone, or walked out of a talk. They stay where they are, but it grows in his head. */
+function avoid(state: GameState, g: Ghost, events: GameEvent[]): void {
+  bump(state, AVOID_COST);
   g.size = Math.min(2, g.size + 0.35);
   const gate = state.ghosts[GATE];
   if (gate.strangerId !== g.strangerId) gate.size = Math.min(2, gate.size + 0.25);
@@ -111,7 +113,6 @@ function fleeGhost(state: GameState, g: Ghost, events: GameEvent[]): void {
     state.staying = null;
     state.phase = 'street';
   }
-  h.close.delete(g.strangerId);
   events.push({ t: state.elapsed, type: 'fled', strangerId: g.strangerId });
 }
 
@@ -138,17 +139,6 @@ function resolve(state: GameState, g: Ghost, cyc: BreathCycle, good: boolean, ev
   cyc.step = 'out';
 }
 
-function moveToward(g: Ghost, tx: number, tz: number, speed: number, dt: number, stop: number): void {
-  const dx = tx - g.x;
-  const dz = tz - g.z;
-  const d = Math.hypot(dx, dz);
-  g.heading = Math.atan2(dx, dz);
-  if (d <= stop) return;
-  const s = Math.min(speed * dt, d - stop);
-  g.x += (dx / d) * s;
-  g.z += (dz / d) * s;
-}
-
 export function step(state: GameState, input: GameInput, dt: number): GameEvent[] {
   const events: GameEvent[] = [];
   if (state.phase === 'title' || state.phase === 'ended') return events;
@@ -162,13 +152,13 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
   const rising = input.action && !h.prevAction;
   h.prevAction = input.action;
 
-  // Moving while staying without a break = flee, after 0.3 s.
+  // Moving while staying without a break = walking out, after 0.3 s.
   if (state.staying && moving && !input.action) {
     h.leave += dt;
     if (h.leave >= 0.3) {
       const id = state.staying.strangerId;
       const g = state.ghosts.find((x) => x.strangerId === id);
-      if (g) fleeGhost(state, g, events);
+      if (g) avoid(state, g, events);
     }
   } else {
     h.leave = 0;
@@ -193,12 +183,24 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
   const gate = state.ghosts[GATE];
   const hitX = p.x, hitZ = p.z;
   pushOut(p, BODY);
+  for (const g of still ? [] : state.ghosts) {
+    if (g.mode === 'human' || g.mode === 'follow') continue;
+    const dx = p.x - g.x, dz = p.z - g.z, d = Math.hypot(dx, dz);
+    if (d >= BLOCK || d < 1e-6) continue;
+    p.x = g.x + (dx / d) * BLOCK;
+    p.z = g.z + (dz / d) * BLOCK;
+  }
   const offX = p.x - hitX, offZ = p.z - hitZ, off = Math.hypot(offX, offZ);
   if (off > 1e-9 && moving && !still) {
     // Walking into something round leads him around it, at 70 % speed or more, so he never sticks to it.
     let tx = -offZ / off, tz = offX / off;
     let along = h.vx * tx + h.vz * tz;
-    if (Math.abs(along) < 0.05 ? tx * 0.5 - tz * Math.sign(p.z) < 0 : along < 0) { tx = -tx; tz = -tz; along = -along; }
+    // Head-on there is no better side, so he keeps the one he chose, or he would sway in front of a person for ever.
+    const kept = state.elapsed - h.sideAt < 0.3 ? h.side : 0;
+    let turn = 1;
+    if (Math.abs(along) < 0.05 ? (kept ? kept < 0 : tx * 0.5 - tz * Math.sign(p.z) < 0) : along < 0) { turn = -1; tx = -tx; tz = -tz; along = -along; }
+    h.side = turn;
+    h.sideAt = state.elapsed;
     const more = Math.max(0, 0.7 * speed - along) * dt;
     p.x += tx * more;
     p.z += tz * more;
@@ -264,66 +266,37 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
     }
   }
 
-  // Ghosts.
+  // The people of the story. Nobody chases: each one waits at their place and steps into his path.
   let anyNear = false;
   for (let i = 0; i < state.ghosts.length; i++) {
     const g = state.ghosts[i];
-    if (g.mode === 'human') continue;
+    const reach = i === GATE ? 1.5 : ASIDE;
+    if (g.mode === 'human') {
+      if (Math.abs(g.z) < reach) g.z = clamp(g.z + (g.z >= p.z ? SIDESTEP : -SIDESTEP) * dt, -reach, reach);
+      pushOut(g, BODY);
+      continue;
+    }
+    if (g.mode === 'follow') continue; // he avoided them, and they went on with their day
+    const faced = state.staying?.strangerId === g.strangerId;
     const d = Math.hypot(g.x - p.x, g.z - p.z);
     if (d < NEAR) {
-      h.close.add(g.strangerId);
       anyNear = true;
-      // The ghost being faced adds no nearness anxiety.
-      if (state.staying?.strangerId !== g.strangerId) bump(state, 6 * g.size * ((NEAR - d) / NEAR) * dt);
+      // The one being faced adds no nearness anxiety.
+      if (!faced) bump(state, 6 * g.size * ((NEAR - d) / NEAR) * dt);
     }
-    if (d > FAR && running && h.close.has(g.strangerId) && g.mode !== 'follow') fleeGhost(state, g, events);
-    if (g.mode === 'follow') {
-      moveToward(g, p.x, p.z, FOLLOW, dt, STOP);
-    } else if (state.staying?.strangerId === g.strangerId) {
-      g.mode = 'stay';
-    } else if (d < h.see) {
-      g.mode = 'approach';
-      moveToward(g, p.x, p.z, APPROACH, dt, STOP);
-    } else {
-      g.mode = 'drift';
-      if (i === GATE) continue; // she waits at the gate
-      g.heading += Math.sin(state.elapsed + i) * 0.5 * dt;
-      g.x += Math.sin(g.heading) * DRIFT * dt;
-      g.z += Math.cos(g.heading) * DRIFT * dt;
+    if (faced) continue;
+    if (i !== GATE && p.x > g.x + PASSED) {
+      avoid(state, g, events);
+      continue;
     }
+    g.mode = d < h.see ? 'approach' : 'drift';
+    if (g.mode === 'drift') continue;
+    g.heading = Math.atan2(p.x - g.x, p.z - g.z);
+    const side = i === GATE ? reach : HALF;
+    g.z += clamp(clamp(p.z, -side, side) - g.z, -SIDESTEP * dt, SIDESTEP * dt);
     pushOut(g, BODY);
-    g.x = clamp(g.x, 0, 120);
-    g.z = clamp(g.z, -HALF, HALF);
   }
   if (!anyNear) bump(state, -1.5 * dt);
-
-  // Ghosts keep SPACE apart. The one being faced stays where it is.
-  for (let i = 0; i < state.ghosts.length; i++) {
-    for (let j = i + 1; j < state.ghosts.length; j++) {
-      const a = state.ghosts[i];
-      const b = state.ghosts[j];
-      if (a.mode === 'human' || b.mode === 'human') continue;
-      let dx = b.x - a.x;
-      let dz = b.z - a.z;
-      let d = Math.hypot(dx, dz);
-      if (d >= SPACE) continue;
-      if (d < 1e-6) {
-        dx = 1;
-        dz = 0;
-        d = 1;
-      }
-      const push = SPACE - d;
-      const nx = dx / d;
-      const nz = dz / d;
-      const faced = state.staying?.strangerId;
-      const wa = a.strangerId === faced ? 0 : b.strangerId === faced ? 1 : 0.5;
-      const wb = 1 - wa;
-      a.x = clamp(a.x - nx * push * wa, 0, 120);
-      a.z = clamp(a.z - nz * push * wa, -HALF, HALF);
-      b.x = clamp(b.x + nx * push * wb, 0, 120);
-      b.z = clamp(b.z + nz * push * wb, -HALF, HALF);
-    }
-  }
 
   // Outcomes.
   state.anxiety = clamp(state.anxiety, 0, 100);

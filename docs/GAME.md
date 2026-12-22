@@ -20,8 +20,8 @@ You feel the fear, then you learn that staying three breaths is enough.
 
 The player walks to class while anxiety and the clock press on him.
 
-- Running gives relief now and makes the next part harder.
-- Staying costs breath and time, and it turns a ghost into a person for good.
+- Walking around someone is possible, but anxiety jumps and the gate gets harder.
+- Staying costs breath and time. Then the two talk, and the ghost is a person for good.
 
 ## View and controls
 
@@ -59,34 +59,42 @@ The way to class runs along +X. It is a walking street with no cars: 120 m long 
 
 Speed eases in and out, so he never starts or stops with a jerk.
 
-## Ghosts
+## People
 
-Ghost modes:
+Nobody chases him. There are two kinds of people on the street.
 
-- `drift`: wanders.
-- `approach`: within 10 m it comes to him at 2 m/s and stops 1.4 m away.
-- `stay`: an encounter is running.
-- `follow`: he fled from it.
-- `human`: he faced it.
+- **Extras**: about 30 grey people without a face, 15 walking and 9 pairs talking. They never look at him, he cannot talk to them, and they give way. They are only drawn (`src/world/Extras.tsx`), so they are not part of the rules. By daylight they have colours and faces.
+- **The 8 people of the story**: one at a time, 12 m or more apart, with a yellow ring on the ground.
 
-Anxiety and flee numbers:
+Modes in `GhostMode`:
 
-| Rule | Starting number |
+- `drift`: waits at their place.
+- `approach`: within 10 m, steps sideways into his path at 1.2 m/s. Never comes toward him.
+- `stay`: they are talking.
+- `follow`: he avoided them. The name is old: they stay where they are and say nothing more.
+- `human`: they talked. The person steps out of the middle of the way.
+
+| Rule | Number |
 |---|---|
-| Anxiety from a ghost within 5 m | Up to 6 per second, more when nearer, times the ghost's size |
-| Anxiety with no ghost within 5 m | Falls by 1.5 per second |
-| Ghost size at the start | 1. For someone he ran from yesterday 1.35, for someone he has met 0.85 |
-| Flee | He was within 5 m of a ghost and gets more than 7 m away while running |
-| Anxiety drop on flee | 15 at once |
-| Ghost growth on flee | 0.35 per flee, max size 2 |
-| Follower speed | 2.9 m/s: faster than walking, slower than running |
-| Memory of a flee | Kept for the next day |
+| Anxiety from a person within 5 m | Up to 6 per second, more when nearer, times their size |
+| Anxiety with nobody within 5 m | Falls by 1.5 per second |
+| Size at the start | 1. Avoided yesterday 1.35, met before 0.85 |
+| Avoiding | He gets 0.9 m past someone, or walks out of a talk |
+| Anxiety when he avoids someone | +12 at once |
+| Growth of the avoided one | 0.35, max size 2 |
+| Growth of Sita at the gate | 0.25 for each person avoided, max size 2 |
 
-Followers are faster than walking and slower than running. A flee makes the ghost a follower, and it stays one.
+Sita stands in the gate and cannot be avoided. Running past everybody ends at home.
 
-### Gate stranger
+## The talk
 
-The gate stranger cannot be avoided. It starts at size 1 + 0.25 for each ghost fled this run, with a max of 2. This is why running all the way fails.
+After three good breaths the street and the clock stop. He picks one of three things to say with 1, 2 or 3, the person answers, and Space goes on. No reply is wrong.
+
+The replies and answers are written by the AI while he breathes. If no answer is ready in time, a saved talk is used (`TALKS` in `story.ts`). See [AI.md](AI.md).
+
+## The phone
+
+The phone shows the time left and the class group. Most messages have nothing to do with him. Three times someone asks him something, and he can answer with 1, 2 or 3 while walking: anxiety -8. People he talked to or walked around write about it. The messages are `FEED` and `AFTER` in `story.ts`.
 
 ## Staying
 
@@ -100,9 +108,8 @@ The gate stranger cannot be avoided. It starts at size 1 + 0.25 for each ghost f
 | Missed breath | Anxiety +12 times ghost size. Nothing clears. Try again. |
 | Three good breaths | The true sentence is heard. The ghost becomes a person for good. Anxiety -25. Colour returns in a 10 m circle. |
 
-- Walking away for 0.3 s in the middle of a breath cycle counts as a flee.
+- Walking away for 0.3 s in the middle of a breath cycle counts as avoiding.
 - The ghost he is facing adds no anxiety by being near. The others do.
-- Followers within 5 m still raise anxiety while he stays.
 - 2 of the 8 strangers are really rude. Facing them still counts: anxiety -10 instead of -25, and his thought is "That was it? I'm still here." The game never promises that everyone is nice.
 
 ## Therapist (the life boost)
@@ -199,8 +206,8 @@ Seven beats. Each one lists what the player sees, what the player does, and what
 | Beat | Player sees | Player does | Game answers |
 |---|---|---|---|
 | 1. First 10 seconds | Blue-grey fog, the pink shirt, the clock | Walks from the start | The street is grey, and his shirt is the only colour. The clock runs. |
-| 2. First ghost | A figure that comes toward him | Notices it, keeps walking | The ghost approaches within 10 m. Anxiety rises. The sentence appears above the ghost. |
-| 3. First run | The ghost behind him, the breath ring | Holds Shift and runs | Breath drains. If he gets more than 7 m away, the flee counts: anxiety drops 15, and the ghost follows him. |
+| 2. First person | A figure with a yellow ring steps into his path | Notices it, keeps walking | Anxiety rises. The sentence appears above the figure. |
+| 3. First avoid | The way around, the breath ring | Squeezes past | Anxiety jumps by 12, and Sita at the gate grows. Nobody follows. |
 | 4. First stay | The ghost in front, the ring for Space | Stands within 2.2 m and presses Space | Movement stops. The ring fills and empties. A good breath makes one more part of the sentence true. |
 | 5. Therapist | A warm lit window and a door at x = 60 | Walks to the door and presses Space | Anxiety -40, breath full, 15 s of the clock is used. The first visit teaches Longer breath. |
 | 6. Going home | Anxiety near 100, the street closing in | Keeps running or stands still | At 100 he goes home. The run ends and the replay starts. |

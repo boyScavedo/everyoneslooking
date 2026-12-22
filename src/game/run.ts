@@ -1,5 +1,7 @@
 'use client';
-import { GATE_LINES, QUIET, strangers } from '../content/story';
+import { getTalk } from '../ai/client';
+import type { Talk } from '../ai/talk';
+import { AFTER, FEED, GATE_LINES, TALKS, quiet, strangers } from '../content/story';
 import { createRun, step } from './sim/step';
 import { CLIP, pickMoments, writeChat } from './replay/replay';
 import type { ChatMessage, GameEvent, GameInput, GameState, Outcome, Progress, ReplayFrame, ReplayMoment } from '../shared/types';
@@ -48,6 +50,63 @@ const END_HOLD = 3;
 /** The morning at his door: open while he picks a thought. thought is the last pick. */
 export const door = { open: false, thought: 2 };
 
+/** The talk after three breaths. The street waits while it is open. pick is -1 until he has said something. */
+export const talk = { id: null as string | null, lines: TALKS.ram as Talk, live: false, pick: -1, time: 0 };
+let written = new Map<string, Talk>(); // talks the AI made during this run
+let asked = '';
+/** Asked for when the breathing starts, so the words are ready when it ends. */
+function askTalk(id: string): void {
+  if (asked === id || written.has(id)) return;
+  asked = id;
+  const run = written;
+  const avoided = game.ghosts.filter((g) => g.mode === 'follow').length;
+  void getTalk({ id, day: Math.min(99, progress.day), fear: Math.round(game.anxiety), avoided, arrivals: Math.min(99, progress.classArrivals), known: progress.facesMet.includes(id) })
+    .then((t) => { if (t) run.set(id, t); else if (asked === id) asked = ''; });
+}
+function openTalk(id: string): void {
+  const made = written.get(id);
+  Object.assign(talk, { id, lines: made ?? TALKS[id], live: !!made, pick: -1, time: 0 });
+  view.player.speed = 0;
+}
+export function say(pick: number): void {
+  if (!talk.id || talk.pick >= 0 || talk.time < 0.4) return;
+  talk.pick = pick;
+  talk.time = 0;
+}
+export function endTalk(): void {
+  if (talk.pick < 0 || talk.time < 0.5) return;
+  talk.id = null;
+  keys.clear(); // the key that closed the talk must not start the next one
+}
+
+/** The class group on his phone. ask is the message in FEED he can still answer, or -1. */
+export const phone = { messages: [] as ChatMessage[], ask: -1 };
+let feedAt = 0;
+let later: (ChatMessage & { t: number }) | null = null;
+const post = (from: string, text: string) => { phone.messages.push({ from, text }); };
+/** Answering takes his mind off the street a little. */
+export function text(pick: number): void {
+  const note = FEED[phone.ask];
+  if (!note?.options || !note.answers) return;
+  post('You', note.options[pick]);
+  later = { from: note.from, text: note.answers[pick], t: 1.4 };
+  phone.ask = -1;
+  game.anxiety = Math.max(0, game.anxiety - 8);
+}
+function buzz(dt: number, now: GameEvent[]): void {
+  if (later && (later.t -= dt) <= 0) { post(later.from, later.text); later = null; }
+  while (feedAt < FEED.length && game.player.x >= FEED[feedAt].x) {
+    post(FEED[feedAt].from, FEED[feedAt].text);
+    if (FEED[feedAt].options) phone.ask = feedAt;
+    feedAt += 1;
+  }
+  for (const e of now) {
+    if (e.type !== 'revealed' && e.type !== 'fled') continue;
+    const who = strangers.find((s) => s.id === e.strangerId);
+    if (who) post(who.name, e.type === 'revealed' ? AFTER[who.id] : `I said "${who.lines[3]}" and he walked right around me`);
+  }
+}
+
 function record(): void {
   const p = game.player;
   frames.push({
@@ -61,8 +120,10 @@ const SAVE = 'everyoneslooking:v1';
 function saveProgress(): void {
   const met = game.ghosts.filter((g) => g.mode === 'human').map((g) => g.strangerId);
   const helped = game.therapistUsed;
-  replay.quiet = met.some((id) => progress.fledLastRun.includes(id)) ? QUIET.back
-    : game.outcome === 'class' ? QUIET.class : helped ? QUIET.help : met.length ? QUIET.stayed : QUIET.home;
+  const nameOf = (id: string) => strangers.find((s) => s.id === id)?.name ?? '';
+  const back = met.find((id) => progress.fledLastRun.includes(id));
+  const x = game.player.x;
+  replay.quiet = quiet({ outcome: game.outcome ?? 'home', met: met.map(nameOf), back: back && nameOf(back), helped, place: x < 40 ? 'lane' : x < 80 ? 'teaShop' : 'college' });
   progress.facesMet = [...new Set([...progress.facesMet, ...met])];
   progress.fledLastRun = game.ghosts.filter((g) => g.mode === 'follow').map((g) => g.strangerId);
   if (game.outcome === 'class') progress.classArrivals += 1;
@@ -157,6 +218,7 @@ export function tick(dt: number): void {
   if (game.phase === 'title' || game.phase === 'results') return;
   if (game.phase === 'replay') return playReplay(dt);
   if (game.phase === 'ended' && (endT += dt) > END_HOLD) return startReplay();
+  if (talk.id) { talk.time += dt; return; }
   acc += dt;
   while (acc >= STEP) {
     prev = spots();
@@ -168,6 +230,10 @@ export function tick(dt: number): void {
     now.forEach(emit);
     if (over) saveProgress();
     acc -= STEP;
+    buzz(STEP, now);
+    if (game.staying) askTalk(game.staying.strangerId);
+    const met = now.find((e) => e.type === 'revealed');
+    if (met && !over) { openTalk(met.strangerId); acc = 0; prev = spots(); }
   }
   blend(acc / STEP, dt);
 }
@@ -185,6 +251,12 @@ function newDay(): void {
   Object.assign(game, createRun({ seed: Math.floor(Math.random() * 1e9), mode: game.mode, strangers, progress, thought: door.thought }));
   frames = [];
   events = [];
+  talk.id = null;
+  Object.assign(phone, { messages: [], ask: -1 });
+  feedAt = 0;
+  later = null;
+  written = new Map();
+  asked = '';
   sinceFrame = endT = 0;
   acc = 0;
   prev = spots();
@@ -203,6 +275,9 @@ function onKeyDown(e: KeyboardEvent): void {
   if (game.phase === 'title') {
     if (door.open && pick >= 0) restart(pick);
     else if (go) door.open = true;
+  } else if (talk.id) {
+    if (talk.pick < 0) { if (pick >= 0) say(pick); }
+    else if (go) endTalk();
   } else if (game.phase === 'results') {
     if (go) { newDay(); door.open = true; } // next morning
     else if (e.code === 'KeyR') restart();
@@ -212,7 +287,7 @@ function onKeyDown(e: KeyboardEvent): void {
   } else if (game.phase === 'ended') {
     if (e.code === 'KeyR') restart();
     else if (go && endT > 0.8) startReplay();
-  }
+  } else if (pick >= 0) text(pick);
 }
 
 export function listen(): () => void {
