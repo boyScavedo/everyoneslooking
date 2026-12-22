@@ -155,8 +155,16 @@ function Walking() {
   useEffect(() => { if (live.fear >= 0.3 && !live.talking) call('fear', "Everyone's looking."); }, [live.fear, live.talking]);
   useEffect(() => {
     if (live.talking || !live.known) return;
-    if (live.known >= 5) call('pride', "Everyone's looking!"); else if (live.known >= 3) call('doubt', "Everyone's looking?");
+    if (progress.day < 4 || live.known < 3) return;
+    // After the last person's real sentence has gone, and only once he has walked this street for days.
+    const id = setTimeout(() => progress.day >= 5 ? call('pride', "Everyone's looking!") : call('doubt', "Everyone's looking?"), 4200);
+    return () => clearTimeout(id);
   }, [live.known, live.talking]);
+  useEffect(() => {
+    if (!title.text) return;
+    const id = setTimeout(() => setTitle((t) => ({ ...t, text: '' })), 3400);
+    return () => clearTimeout(id);
+  }, [title]);
   useEffect(() => { if (live.tense) say(CAPTIONS.tense); }, [live.tense]);
   return (
     <>

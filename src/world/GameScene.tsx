@@ -7,7 +7,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { fx, game, progress, replay, talk, tick, view } from '../game/run';
+import { fx, game, found, replay, talk, tick, view } from '../game/run';
 import { LiveWorldHud } from '../ui/LiveHud';
 import { useLive } from '../ui/useLive';
 import { hero, warmth } from './cold';
@@ -68,8 +68,8 @@ function Rig({ level }: { level: number }) {
       sky.groundColor.copy(look.below);
       sky.intensity = look.fill;
     }
-    // Every face he knows gives the street some colour back for good.
-    warmth.value = day ? 1 : 0.08 + 0.05 * progress.facesMet.length;
+    // Every ending he finds gives the whole world more of its colour back for good.
+    warmth.value = day ? 1 : Math.min(1, 0.06 + 0.075 * found.length);
     hero.value.set(view.player.x, 1, view.player.z);
     const fear = game.anxiety / 100;
     const staying = game.phase === 'stay' || game.phase === 'therapist' || talk.id !== null;

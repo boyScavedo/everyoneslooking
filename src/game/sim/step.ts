@@ -13,7 +13,7 @@ const NEAR = 5;
 const SEE = 10;
 const STAY_REACH = 2.2;
 const BODY = 0.35;
-const BLOCK = 0.9; // nobody walks through the person in his path
+const BLOCK = 1.15; // nobody walks through the person in his path
 const TALK_TIME = 4; // seconds of the morning each reply takes
 
 const CALM = 40; // anxiety one quiet corner can take away

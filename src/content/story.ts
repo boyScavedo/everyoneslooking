@@ -12,14 +12,14 @@ export const strangers: Stranger[] = [
   { id: 'hari', name: 'Hari', place: 'teaShop', modelId: 'character-male-d', kind: 'rude', lines: ['WHAT ARE YOU STARING AT?!', 'What are you staring at?', 'Are you staring at... the menu?', "You're blocking the menu. Two steps left."] },
   { id: 'maya', name: 'Maya', place: 'college', modelId: 'character-female-c', kind: 'kind', lines: ['WE ARE ALL LAUGHING AT YOU!', 'We are all laughing.', 'We are laughing at... a photo.', "We're laughing at my old photo. Look!"] },
   { id: 'suman', name: 'Suman', place: 'college', modelId: 'character-male-e', kind: 'kind', lines: ["YOU'RE GOING TO FAIL!", 'Going to fail.', "I'm going to fail.", "I'm going to fail. Did you study?"] },
-  { id: 'sita', name: 'Sita', place: 'college', modelId: 'character-female-a', kind: 'judge', lines: ["YOU DON'T BELONG HERE!", "You don't... belong here?", 'You belong here.', 'You belong here. I saved you a seat.'] },
+  { id: 'sita', name: 'Sita', place: 'college', modelId: 'character-female-a', kind: 'judge', lines: ['IS THAT REALLY YOU?!', 'Is that... really you?', 'It really is you.', "It really is you! I saved you a seat."] },
 ];
 
 /** What Sita says at the gate, by the number of times he already reached class. */
 export const GATE_LINES: Stranger['lines'][] = [
   strangers[7].lines,
-  ['OH NO. YOU AGAIN.', 'Oh... you again.', 'You again!', 'You again! I hoped you would come.'],
-  ['WHY ARE YOU EVEN HERE?!', 'Why are you here?', 'You are here.', "You're here! So, what did you make?"],
+  ['YOU?! AGAIN?!', 'You? Again?', 'You again!', 'You again! I hoped you would come.'],
+  ['IS THAT YOUR PROJECT?!', 'Is that... your project?', 'That is your project!', "That's your project! So, what did you make?"],
 ];
 
 export interface Round { replies: [string, string, string]; answers: [string, string, string] }
@@ -61,7 +61,7 @@ export const TALKS: Record<string, { rounds: [Round, Round, Round] }> = {
     { replies: ["I am scared of it too.", "I studied the first page. Twice.", "A little."], answers: ["Really? You look so calm. I feel better now.", "That is one page more than me!", "A little is a lot today. Sit near me?"] },
   ] },
   sita: { rounds: [
-    { replies: ["I thought so too, all the way here.", "Wrong building? I can leave.", "Hi Sita."], answers: ["I know. I could see it from the window.", "Do not you dare. I kept a chair.", "Hi! You remembered my name."] },
+    { replies: ["I think so. I am not sure today.", "Depends. Who is asking?", "Hi Sita."], answers: ["Then I am sure enough for both of us.", "The person who kept your chair.", "Hi! You remembered my name."] },
     { replies: ["I almost turned around at the tea yard.", "I met half the town on the way.", "I came."], answers: ["But look where you are standing.", "I heard. The group told me everything.", "You came. Look at that."] },
     { replies: ["I almost went home.", "Does the seat have snacks?", "Hi."], answers: ["I know. You came anyway. Come in.", "Half a biscuit. I was hungry, you were late.", "Hi. Come on, it is about to start."] },
   ] },
@@ -196,8 +196,8 @@ export const FEED: PhoneNote[] = [
   { x: 41, from: 'Hari', text: 'samosas are almost finished btw' },
   { x: 56, from: 'Suman', text: 'did anyone study for today', options: ['No. Not one page.', 'Is there a test??', 'A little.'], answers: ['ok good, that makes two of us', 'there is always a test', 'send notes. please. I am begging'] },
   { x: 74, from: 'Maya', text: 'found a charger, thanks for nothing' },
-  { x: 89, from: 'Sita', text: 'I see a pink shirt. is that you?', options: ['Yes, that is me.', 'No, different pink shirt.', 'Please do not wave.'], answers: ['knew it. I am at the gate', 'ok, tell the other pink shirt to hurry', 'too late, I am waving'] },
-  { x: 101, from: 'Sita', text: 'sir is here, phones away everyone. just come in', last: true },
+  { x: 89, from: 'Sita', text: 'I see a pink shirt. is that you?', options: ['Yes, that is me.', 'No, different pink shirt.', 'Please do not wave.'], answers: ['knew it! I am coming down to the gate', 'ok, tell the other pink shirt to hurry', 'too late, I am waving'] },
+  { x: 101, from: 'Sita', text: 'sir is here, phones away. I am at the gate, look for me', last: true },
 ];
 /** What each person writes in the group after he talked to them. */
 export const AFTER: Record<string, string> = {
