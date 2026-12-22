@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Everyone's Looking is a browser game built with Next.js, React Three Fiber and three.js in a 2.5D view. You walk to class down a foggy street while anxiety and the clock press on you. Staying to breathe with a ghost turns it into a person for good. The plain TypeScript simulation in `src/game/sim` is the source of truth, and the visuals read from it.
+Everyone's Looking is a browser game built with Next.js, React Three Fiber and three.js in a 2.5D view. You walk to class down a foggy street while anxiety and the clock press on you. Stopping to talk with a ghost turns it into a person for good. The plain TypeScript simulation in `src/game/sim` is the source of truth, and the visuals read from it.
 
 ## Reading order
 
