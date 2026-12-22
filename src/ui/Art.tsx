@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-const INK = '#1d2833', SKIN = '#c98d62', PINK = '#ff2e7e', SUN = '#ffb93c', LEAF = '#2f8f83', CREAM = '#f3ecdf';
+const INK = '#1d2833', SKIN = '#e3ac82', SHADE = '#c98f66', PINK = '#ff2e7e', SUN = '#ffb93c', LEAF = '#2f8f83', CREAM = '#f3ecdf';
 export type Mood = 'scared' | 'worried' | 'sad' | 'shy' | 'hopeful' | 'happy';
 // brow: how far the inner ends rise. eye: height of the white. look: where the pupils sit.
 const MOODS: Record<Mood, { brow: number; eye: number; look: [number, number]; mouth: string; blush?: boolean; sweat?: boolean }> = {
@@ -19,11 +19,11 @@ export function Boy({ mood }: { mood: Mood }) {
   return (
     <g strokeLinecap="round" strokeLinejoin="round">
       <path d="M18 220q2 -54 50 -62h64q48 8 50 62z" fill={PINK} />
-      <path d="M84 138h32v24q-16 16 -32 0z" fill="#b1784f" />
+      <path d="M84 138h32v24q-16 16 -32 0z" fill={SHADE} />
       <path d="M68 158l32 24l32 -24l8 10l-26 26l-14 -12l-14 12l-26 -26z" fill="#d81863" />
       <Flower x={46} y={194} /><Flower x={154} y={190} /><Flower x={78} y={208} /><Flower x={126} y={210} />
       <path d="M52 162q-8 26 -5 58M148 162q8 26 5 58" stroke={INK} strokeWidth="9" fill="none" />
-      <circle cx="50" cy="98" r="11" fill="#b1784f" /><circle cx="150" cy="98" r="11" fill="#b1784f" />
+      <circle cx="50" cy="98" r="11" fill={SHADE} /><circle cx="150" cy="98" r="11" fill={SHADE} />
       <path d="M52 84q0 -50 48 -50t48 50v16q-2 50 -48 50t-48 -50z" fill={SKIN} />
       <path d="M46 92q-8 -72 56 -72q62 0 52 72q-7 -8 -9 -24q-14 -2 -22 -14q-24 18 -62 14q-6 12 -15 24z" fill={INK} />
       {m.blush && <><ellipse cx="68" cy="116" rx="9" ry="5" fill={PINK} opacity="0.45" /><ellipse cx="132" cy="116" rx="9" ry="5" fill={PINK} opacity="0.45" /></>}
@@ -47,7 +47,7 @@ function Folk({ x, y, s = 1, tone = '#6f8595', hair = 0, colour, grin }: { x: nu
       <path d="M52 84q0 -50 48 -50t48 50v14q-2 56 -48 56t-48 -56z" fill={skin} />
       {hair === 1 && <circle cx="100" cy="16" r="19" fill={dark} />}
       {hair === 2 ? <path d="M48 66l10 -44q42 -16 84 2l10 42q-52 -14 -104 0z" fill={colour ? LEAF : '#2f414f'} /> : <path d="M47 84q-4 -62 53 -62t53 62q-14 -30 -53 -32t-53 32z" fill={dark} />}
-      {[78, 122].map((cx) => <g key={cx}><ellipse cx={cx} cy="96" rx="14" ry="15" fill="#fff" /><g data-eye=""><circle cx={cx} cy="96" r="6.5" fill={INK} /></g></g>)}
+      {[78, 122].map((cx) => <g key={cx} className="art-blink" style={{ animationDelay: (x % 7) * 0.6 + 's' }}><ellipse cx={cx} cy="96" rx="14" ry="15" fill="#fff" /><g data-eye=""><circle cx={cx} cy="96" r="6.5" fill={INK} /></g></g>)}
       <path d={grin ? 'M82 124q18 18 36 0' : 'M88 130h24'} stroke={dark} strokeWidth="5" strokeLinecap="round" fill="none" />
     </g>
   );
@@ -71,12 +71,12 @@ export function Crowd() {
   }, []);
   return (
     <svg ref={svg} className="art-crowd" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
-      <rect width="1600" height="900" fill="#a9bcc8" />
-      <path d="M0 520L240 330L420 450L700 210L930 420L1180 250L1600 480V900H0z" fill="#bccbd4" />
-      <path d="M560 900V480h130v-70h150v110h120V380h170v90h150v-60h180v80h140v410z" fill="#8fa5b3" />
-      <Folk x={600} y={330} s={1.5} tone="#8399a8" hair={1} /><Folk x={850} y={250} s={1.6} tone="#7f95a4" hair={2} /><Folk x={1110} y={280} s={1.5} tone="#8399a8" hair={0} /><Folk x={1340} y={240} s={1.7} tone="#7f95a4" hair={3} />
-      <Folk x={690} y={500} s={1.8} hair={3} /><Folk x={1290} y={480} s={1.9} hair={1} />
-      <g className="art-bob" transform="translate(1030 560) scale(1.6)"><Boy mood="worried" /></g>
+      <rect width="1600" height="900" fill="#ffd98a" />
+      <path d="M0 640L260 470L470 580L760 380L1010 560L1260 400L1600 600V900H0z" fill="#fbc96a" />
+      {([[850, 300, 1.5, 2, 1], [1090, 250, 1.6, 0, 1], [1330, 290, 1.6, 3, 1], [720, 520, 1.75, 1, 0], [1300, 510, 1.85, 2, 0]] as const).map(([x, y, s, hair, back], i) => (
+        <g key={i} className="art-rise" style={{ animationDelay: i * 0.07 + 's' }}><Folk x={x} y={y} s={s} hair={hair} tone={back ? '#8399a8' : '#6f8595'} /></g>
+      ))}
+      <g className="art-rise" style={{ animationDelay: '0.45s' }}><g transform="translate(1010 540) scale(1.7)"><Boy mood="worried" /></g></g>
     </svg>
   );
 }
