@@ -130,7 +130,7 @@ export const Picture = ({ id }: { id: string }) => <svg viewBox="0 0 400 300" pr
 export const Portrait = ({ mood }: { mood: Mood }) => <svg className="art-boy" viewBox="0 0 200 220" aria-hidden="true"><Boy mood={mood} /></svg>;
 
 // left and top in percent, width in pixels. They leave the meter and the phone free.
-const EYES = [[3, 40, 120], [91, 30, 130], [22, 30, 90], [10, 68, 140], [79, 18, 100], [2, 86, 120], [90, 10, 100], [28, 3, 120], [26, 86, 130], [15, 52, 80], [82, 40, 90], [74, 34, 70]];
+const EYES = [[3, 40, 120], [91, 30, 130], [22, 30, 90], [10, 68, 140], [79, 18, 100], [2, 86, 120], [90, 10, 100], [28, 22, 120], [26, 86, 130], [15, 52, 80], [82, 40, 90], [74, 34, 70]];
 /** Eyes that open around the edge of the screen and stare at him. More of them the worse it gets. With pride they smile. */
 export function Eyes({ level, proud = false }: { level: number; proud?: boolean }) {
   return (
