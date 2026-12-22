@@ -183,11 +183,12 @@ function Walking() {
 /** Esc: he sits down for a moment and the street waits. */
 function Paused() {
   const page = useLive(() => door.page, 60);
+  const level = game.anxiety >= 70 ? 2 : game.anxiety >= 30 ? 1 : 0;
   if (page === 'settings') return <Settings />;
   return (
-    <section className="st-end st-pause" role="dialog" aria-label="Paused">
-      <Resting />
-      <h2>Take your time.</h2>
+    <section className={'st-end st-pause st-pause-' + level} role="dialog" aria-label="Paused">
+      <Resting level={level} />
+      <h2>{['Take your time.', 'Sit down for a minute.', 'Breathe. The street can wait.'][level]}</h2>
       <button type="button" onClick={(e) => { e.currentTarget.blur(); pause.on = false; }}><Key>Esc</Key>Walk on</button>
       <button type="button" className="st-again" onClick={() => { door.page = 'settings'; }}>Settings</button>
       <button type="button" className="st-again" onClick={(e) => { e.currentTarget.blur(); restart(); }}>Start this day again</button>
