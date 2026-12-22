@@ -1,0 +1,341 @@
+/* HUD: plain CSS, transform and opacity only, every effect returns to rest. */
+:root {
+  --ink: #0b111b;
+  --paper: #f3f7fa;
+  --fog: #8fa0ae;
+  --warm: #ffc46b;
+  --pink: #ff2e7e;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: var(--paper);
+  font-family: var(--font-baloo), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+
+/* Shared show/hide. Hidden: fade and shrink to 0.8. Shown: arrive with ease-out. */
+.hud-el {
+  position: fixed;
+  opacity: 0;
+  transition: opacity 150ms ease-in, transform 150ms ease-in;
+}
+.hud-el[data-shown="true"] {
+  opacity: 1;
+  transition: opacity 300ms var(--ease-out), transform 300ms var(--ease-out);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hud-el:not([data-shown="true"]) { transform: scale(0.8); }
+  .hud-el[data-shown="true"] { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-el,
+  .hud-el[data-shown="true"] { transition: opacity 120ms linear; }
+}
+
+/* Vignette: opacity is set per frame from anxiety. */
+.hud-vignette {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(11, 17, 27, 0) 45%, rgba(11, 17, 27, 0.9) 100%);
+}
+
+/* Phone clock, top right. */
+.hud-phone {
+  top: 28px;
+  right: 32px;
+  width: 132px;
+  box-sizing: border-box;
+  padding: 26px 12px 16px;
+  border-radius: 20px;
+  background: var(--ink);
+  text-align: center;
+}
+.hud-phone::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: 40px;
+  height: 5px;
+  margin-left: -20px;
+  border-radius: 3px;
+  background: rgba(243, 247, 250, 0.18);
+}
+.hud-time {
+  font-weight: 800;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--paper);
+  transform-origin: center center;
+  transition: color 400ms ease-out;
+}
+.hud-time[data-warm="true"] { color: var(--warm); }
+.hud-phone-sub {
+  margin-top: 6px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--fog);
+}
+
+/* Title: name in the upper third, call to action in the lower third. Centre stays clear. */
+.hud-title {
+  inset: 0;
+  opacity: 0;
+  transition: opacity 200ms ease-in, transform 200ms ease-in;
+}
+.hud-title[data-shown="true"] {
+  opacity: 1;
+}
+.hud-title-name {
+  position: absolute;
+  top: 18%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-weight: 800;
+  font-size: 72px;
+  line-height: 1.05;
+  text-shadow: 0 2px 18px rgba(11, 17, 27, 0.6);
+}
+.hud-title-foot {
+  position: absolute;
+  bottom: 16%;
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+.hud-title-cta {
+  font-weight: 600;
+  font-size: 28px;
+  color: var(--paper);
+  text-shadow: 0 1px 12px rgba(11, 17, 27, 0.7);
+}
+.hud-title-keys {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+  margin-top: 10px;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--paper);
+  text-shadow: 0 0 10px rgba(11, 17, 27, 0.85);
+}
+.hud-title-keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hud-title[data-shown="false"] .hud-title-name,
+.hud-title[data-shown="false"] .hud-title-foot {
+  opacity: 0;
+}
+
+/* Breathing ring, centred. The box is 300 px, the text sits under it. */
+.hud-ring {
+  left: calc(50% - 150px);
+  top: calc(50% - 150px);
+  width: 300px;
+  height: 300px;
+}
+.hud-ring-svg {
+  display: block;
+  overflow: visible;
+}
+.hud-ring-in {
+  transform-origin: 150px 150px;
+}
+.hud-ring-target {
+  fill: none;
+  stroke: var(--fog);
+  stroke-width: 2;
+  opacity: 0.6;
+}
+.hud-ring-band {
+  fill: none;
+  stroke: var(--fog);
+  opacity: 0.45;
+}
+.hud-ring-grow {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 5;
+}
+.hud-ring-dot {
+  stroke: var(--paper);
+  stroke-width: 2;
+  fill: transparent;
+}
+.hud-ring-text {
+  position: absolute;
+  top: 312px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-weight: 600;
+  font-size: 26px;
+  text-shadow: 0 0 10px rgba(11, 17, 27, 0.85), 0 1px 3px rgba(11, 17, 27, 0.6);
+}
+
+/* Stamina wheel: right of the anxiety row, absolute so the bar never moves. */
+.hud-wheel {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  margin: -20px 0 0 12px;
+  width: 40px;
+  height: 40px;
+}
+.hud-wheel-track {
+  fill: none;
+  stroke: rgba(143, 160, 174, 0.3);
+  stroke-width: 4;
+}
+.hud-wheel-arc {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke 300ms ease-out;
+}
+
+/* Prompt above the anxiety bar. */
+.hud-prompt {
+  left: 0;
+  right: 0;
+  bottom: 74px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 20px;
+  text-shadow: 0 1px 12px rgba(11, 17, 27, 0.7);
+}
+.hud-key {
+  font: inherit;
+  font-size: 14px;
+  vertical-align: middle;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--fog);
+}
+.hud-key-lg { font-size: 18px; }
+.hud-key-sm { font-size: 12px; padding: 1px 7px; }
+
+/* Caption, above the prompt. Newest line wins. */
+.hud-caption {
+  left: 0;
+  right: 0;
+  bottom: 124px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 22px;
+  text-shadow: 0 0 10px rgba(11, 17, 27, 0.85), 0 1px 3px rgba(11, 17, 27, 0.6);
+}
+
+/* Anxiety bar: heart, bar, label. Bar is 380 x 16 px, animated with scaleX only. */
+.hud-anx-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 32px;
+  display: flex;
+  justify-content: center;
+}
+.hud-anx {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hud-heart {
+  flex: none;
+  color: var(--fog);
+  transform-origin: center;
+}
+.hud-bar {
+  position: relative;
+  width: 380px;
+  height: 16px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(11, 17, 27, 0.7);
+  box-shadow: 0 0 0 2px rgba(243, 247, 250, 0.5);
+}
+.hud-bar-trail,
+.hud-bar-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+}
+.hud-bar-trail {
+  background: rgba(243, 247, 250, 0.45);
+  transform: scaleX(0);
+}
+.hud-bar-fill {
+  background: var(--fog);
+  transform: scaleX(0);
+}
+.hud-anx-label {
+  min-width: 120px;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--paper);
+}
+
+/* End of run: dim the scene, then three lines 90 ms apart. */
+.hud-dim {
+  inset: 0;
+  background: rgba(11, 17, 27, 0.7);
+  transition: opacity 400ms ease-out;
+}
+.hud-dim[data-shown="false"] { opacity: 0; }
+.hud-end {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+}
+.hud-end-line {
+  position: static;
+  transition-duration: 300ms;
+}
+.hud-end-main {
+  font-weight: 800;
+  font-size: 56px;
+  line-height: 1.1;
+}
+.hud-end-people {
+  font-weight: 600;
+  font-size: 24px;
+  color: var(--fog);
+}
+.hud-end-retry {
+  margin-top: 18px;
+  font-weight: 600;
+  font-size: 18px;
+  color: var(--warm);
+}
+.hud-d1 { transition-delay: 90ms; }
+.hud-d2 { transition-delay: 180ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-time { transition: none; }
+}
+
+/* Wheel fades in and out in 0.2 s. Last in the file so it beats the shared reduced-motion rule. */
+.hud-el.hud-wheel {
+  transition: opacity 200ms ease-out, transform 200ms var(--ease-out);
+}
