@@ -5,7 +5,7 @@ Everyone's Looking is a browser game built with Next.js, React Three Fiber and t
 ## Reading order
 
 1. This file: rules, folder owners and definition of done.
-2. [docs/GAME.md](docs/GAME.md): the rules of the game.
+2. [docs/GAME.md](docs/GAME.md): the rules of the game. The older [design report](docs/DESIGN-REPORT-V2.md) is background only.
 3. [docs/CONTRACT.md](docs/CONTRACT.md): shared types and function signatures.
 4. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): folders, owners and data flow.
 5. [docs/WORKFLOW.md](docs/WORKFLOW.md): branches and pull requests.
@@ -29,7 +29,7 @@ Everyone's Looking is a browser game built with Next.js, React Three Fiber and t
 
 | Folder or file | Owner | Notes |
 | --- | --- | --- |
-| `src/game/` (`sim/`, `replay/`, `input/`, `store.ts`) | Role 1 | Simulation, replay, input, store |
+| `src/game/` (`sim/`, `replay/`, `run.ts`) | Role 1 | Simulation, replay, keyboard, running game |
 | `app/page.tsx`, `app/layout.tsx` | Role 1 | App entry points |
 | Config files, `.github/` | Role 1 | Build, lint, test and CI setup |
 | `src/world/` | Role 2 | Street, people, ghost shader, lights, camera rig, replay look |
@@ -38,17 +38,17 @@ Everyone's Looking is a browser game built with Next.js, React Three Fiber and t
 | `src/ai/` | Role 3 | Prompts, schemas, provider client, fallback |
 | `src/content/` | Role 3 | Regulars, saved lines, therapist lines, thoughts, ending |
 | `app/api/` | Role 3 | API routes |
-| `src/shared/` | Everyone | `types.ts`, `constants.ts`, `events.ts`. Needs a yes from all three |
+| `src/shared/` | Everyone | `types.ts`. Needs a yes from all three |
 | `docs/GAME.md` | Role 1 | Game rules |
 | `docs/LOOK.md` | Role 2 | Look rules |
 | `docs/AI.md` | Role 3 | AI provider and prompt rules |
 
 ## Import rules
 
-- `src/world` and `src/ui` may import from `src/shared` and read the store of `src/game`.
+- `src/world` and `src/ui` may import from `src/shared` and `src/content`, and read `src/game/run.ts`. `src/world` may also read `src/game/sim/map.ts`.
 - `src/ai` and `src/content` may import only from `src/shared`.
 - `src/game` may import only from `src/shared` and `src/content`.
-- `src/game/store.ts` (never `src/game/sim`) may also import `getStrangers` and `getGroupChat` from `src/ai`.
+- `src/game/run.ts` (never `src/game/sim`) may also import `getStrangers` and `getGroupChat` from `src/ai`.
 - Nothing imports from `app`.
 
 ## Branches in short
@@ -60,13 +60,12 @@ Everyone's Looking is a browser game built with Next.js, React Three Fiber and t
 
 Full steps and commands are in [docs/WORKFLOW.md](docs/WORKFLOW.md).
 
-## Planned commands
-
-These do not work yet. They are added by task R1-1.
+## Commands
 
 - `pnpm install`: install pinned dependencies.
-- `pnpm dev`: run the app locally.
-- `pnpm check`: typecheck, lint and vitest. Run it before every pull request.
+- `pnpm dev`: run the app at http://localhost:3456.
+- `pnpm build`: production build.
+- `pnpm check`: typecheck and unit tests. Run it before every pull request.
 
 ## Definition of done
 

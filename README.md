@@ -12,15 +12,24 @@ Social anxiety. A stranger's friendly remark is heard as an attack. The game sho
 
 ## How it plays
 
-1. Walk to class down a foggy street while anxiety and the clock press on you.
+1. Read what Sita wrote, pick the thought you leave home with, and walk to class through a foggy park, a tea yard and the college while anxiety and the clock press on you.
 2. Running gives relief now and makes the next part harder.
 3. Stay and breathe with a ghost. Three good breaths turn it into a person for good.
 4. A therapist offers one visit per run and teaches a lasting skill. They never remove a ghost.
 5. Reach class, go home or run out of time. The run replays in daylight with what really happened.
+6. The next morning remembers: faces you met are easier, people you ran from are bigger.
+
+Keys: WASD or arrows walk, Shift runs, Space breathes, M mutes.
 
 ## Status
 
-Planning. No code yet. The first code task is R1-1 in [docs/roles/1-gameplay.md](docs/roles/1-gameplay.md).
+Playable from the title to the next morning, on the `dev` branch. Not built yet: the AI lines and chat, Daily mode and the public link.
+
+```sh
+pnpm install
+pnpm dev   # http://localhost:3456
+pnpm check # typecheck and tests
+```
 
 ## Doc map
 
@@ -28,6 +37,7 @@ Planning. No code yet. The first code task is R1-1 in [docs/roles/1-gameplay.md]
 - [docs/WORKFLOW.md](docs/WORKFLOW.md): branches, pull requests and the git commands for each step.
 - [docs/SCHEDULE.md](docs/SCHEDULE.md): event rules, the timeline, cut order and the submission checklist.
 - [docs/GAME.md](docs/GAME.md): the rules of the game.
+- [docs/DESIGN-REPORT-V2.md](docs/DESIGN-REPORT-V2.md): the revised design report the story ideas come from.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is laid out and who owns each part.
 - [docs/CONTRACT.md](docs/CONTRACT.md): shared types and function signatures.
 - [docs/LOOK.md](docs/LOOK.md): how the game looks and sounds.
@@ -57,9 +67,6 @@ Planning. No code yet. The first code task is R1-1 in [docs/roles/1-gameplay.md]
 - three 0.188.0
 - @react-three/fiber 9.8.2
 - @react-three/drei 10.7.9
-- zustand 5.1.1
-- zod 4.6.7
-- vitest 5.1.2
 - pnpm, Node 20.9 or newer
 
 Versions were checked on npm on 2026-12-22. Versions are pinned exactly. Do not upgrade React, because fiber 9.8 needs React below 19.4.

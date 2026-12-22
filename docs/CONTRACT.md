@@ -129,10 +129,12 @@ export interface ChatRequest {
 | Owner | Signature |
 |---|---|
 | game | `step(state: GameState, input: GameInput, dt: number): GameEvent[]` changes `state` in place |
-| game | `createRun(options: { seed: number; mode: Mode; strangers: Stranger[]; progress: Progress }): GameState` |
+| game | `createRun(options: { seed: number; mode: Mode; strangers: Stranger[]; progress: Progress; thought?: number }): GameState`. `thought` is the inner voice picked at the door: an index into `THOUGHTS` in `src/content/story.ts` |
 | game | `pickMoments(frames: ReplayFrame[], events: GameEvent[], strangers: Stranger[]): ReplayMoment[]` |
 | ai | `getStrangers(request: StrangersRequest): Promise<Stranger[]>` never rejects. It falls back to saved lines. |
 | ai | `getGroupChat(request: ChatRequest): Promise<ChatMessage[]>` never rejects |
+
+The two `ai` functions are not built yet. `writeChat` in `src/game/replay/replay.ts` fills the group chat with saved lines until then.
 
 `StrangersRequest` and `ChatRequest` are the request shapes of the two AI routes. They are described in [AI.md](AI.md).
 

@@ -6,6 +6,8 @@ This file describes how the game looks and sounds. Role 2 (visuals and polish le
 
 Colour is earned. The world starts as cold blue-grey fog, and his loud shirt is the only saturated thing in it. Every ghost he faces gives 10 m of street its colour back.
 
+In the game: a reveal brings colour back in a circle around that person, every face met makes the whole street a little warmer on the next day, and the replay is in full daylight colour. Things on the camera side of the street stay low, and anything that still gets between the camera and him is dithered away (`src/world/cold.ts`).
+
 ## Shirt
 
 Hibiscus pink with yellow flowers. Nothing else in the fog may be as saturated.
