@@ -61,7 +61,8 @@ export function begin(): void {
 /** How far "everyone's looking" has turned from a fear into something he likes, 0 to 1. Grows with everybody he knows and every arrival. */
 export function pride(): number {
   const known = new Set([...progress.facesMet, ...game.ghosts.filter((g) => game.phase !== 'replay' && game.phase !== 'results' && g.mode === 'human').map((g) => g.strangerId)]);
-  return Math.min(1, (known.size + progress.classArrivals * 2) / 10);
+  // It takes days: a question from day 4, something to be proud of from day 5.
+  return Math.min(progress.day >= 5 ? 1 : progress.day === 4 ? 0.6 : 0.3, (known.size + progress.classArrivals * 2) / 10);
 }
 export function nextIntro(): void {
   if (++door.intro >= door.lines.length) { door.intro = -1; door.open = true; }
@@ -143,6 +144,7 @@ function buzz(dt: number, now: GameEvent[]): void {
   if (later && (later.t -= dt) <= 0) { post(later.from, later.text); later = null; }
   phone.typing = later?.from ?? '';
   while (feedAt < FEED.length && game.player.x >= FEED[feedAt].x) {
+    if (FEED[feedAt].last && later) { post(later.from, later.text); later = null; } // nobody writes after "phones away"
     post(FEED[feedAt].from, FEED[feedAt].text);
     if (phone.ask >= 0) { phone.ask = -1; game.anxiety = Math.min(99, game.anxiety + 4); } // left on read, and he knows it
     if (FEED[feedAt].options) phone.ask = feedAt;

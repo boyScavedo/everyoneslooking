@@ -161,7 +161,7 @@ All three ends lead to the reality replay. Restart takes under 2 seconds.
 
 ## Ending
 
-On the third arrival Sita says "WHY ARE YOU EVEN HERE?!" at the gate. After three replies it is "You're here! So, what did you make?" The results screen then ends the story: "You turn the laptop around. It shows this game. Nobody was looking. One person was waiting." The hackathon table and the camera at eye level are **not built yet**.
+On the third arrival Sita says "IS THAT YOUR PROJECT?!" at the gate. After three replies it is "That's your project! So, what did you make?" The results screen then ends the story: "You turn the laptop around. It shows this game. Nobody was looking. One person was waiting." The hackathon table and the camera at eye level are **not built yet**.
 
 ## The story
 
@@ -257,7 +257,8 @@ stateDiagram-v2
 
 - Every day opens with a drawn morning. The first day tells the story; later days change with the day number, yesterday's ending and the people you know.
 - On the street, high anxiety darkens the edges, brings watching eyes and shows "Everyone's looking."
-- Each person you turn human makes the walk 10% calmer. After three people the words become a question, after five an exclamation, and the eyes smile.
-- The menu changes with pride: every person you know adds 1 and every arrival adds 2, out of 10. The crowd gets its colour back and the title ends in "?" and then "!".
+- Each person you turn human makes the walk 10% calmer. From day 4, after three people in one walk, the words become a question. From day 5 they become an exclamation and the eyes smile.
+- The menu changes with pride: every person you know adds 1 and every arrival adds 2, out of 10. It cannot pass the question before day 5. The crowd gets its colour back and the title ends in "?" and then "!".
 - The player can type to the class group at any time, but Send never works: a thought such as "I can't do it." appears and the words delete themselves. Only answers to a question are sent.
+- Every ending or secret found gives the whole street more of its colour back for good, from almost grey to full colour at 13 of 15.
 - Street sounds play only on the street and, quietly, in the replay. The menu, the morning and the results keep the music only.

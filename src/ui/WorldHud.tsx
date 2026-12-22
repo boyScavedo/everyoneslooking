@@ -1,5 +1,6 @@
 import { Html } from '@react-three/drei';
 import { Vector3, type Camera, type Object3D } from 'three';
+import { phone, talk } from '../game/run';
 import type { HudState } from './hudState';
 
 const spot = new Vector3();
@@ -7,7 +8,8 @@ const spot = new Vector3();
 function inside(el: Object3D, camera: Camera, size: { width: number; height: number }): [number, number] {
   spot.setFromMatrixPosition(el.matrixWorld).project(camera);
   const x = (spot.x + 1) * size.width / 2, y = (1 - spot.y) * size.height / 2, edge = size.width * 0.19;
-  return [Math.min(size.width - edge, Math.max(edge, x)), Math.max(size.height * 0.1, y)];
+  const ui = Number(document.documentElement.style.getPropertyValue('--ui')) || 1, right = phone.open && !talk.id ? 335 * ui : 0; // keep clear of the open phone
+  return [Math.min(size.width - right - edge, Math.max(edge, x)), Math.max(size.height * 0.1, y)];
 }
 
 /** Shown while he is short of breath from running. */
@@ -33,6 +35,7 @@ export function WorldHud({ view }: { view: HudState }) {
       {speaker && (
         <Html position={[speaker.x, 3.1, speaker.z]} calculatePosition={inside} center style={{ pointerEvents: 'none' }} zIndexRange={[20, 11]}>
           <div
+            className="wh-say"
             style={{
               zoom: 'var(--ui, 1)', width: 'max-content', maxWidth: 420, padding: '10px 18px', borderRadius: 14, textAlign: 'center',
               background: 'rgba(12, 16, 22, 0.88)', color: '#fff', font: '700 30px/1.25 system-ui, sans-serif',
