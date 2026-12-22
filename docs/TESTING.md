@@ -2,9 +2,9 @@
 
 This file lists what is tested and how. Role 1 owns the simulation tests. Each role adds the tests for its own folder.
 
-## Vitest
+## Unit tests
 
-Vitest runs the unit tests. The list comes from the "Done when" lines of the tasks.
+`pnpm check` runs the typecheck and then `node --test` on every `src/game/**/*.test.mjs`. Files that a test loads need `.ts` at the end of their imports. The list comes from the "Done when" lines of the tasks.
 
 | Task | What the tests cover |
 |---|---|
@@ -22,11 +22,12 @@ Vitest runs the unit tests. The list comes from the "Done when" lines of the tas
 
 ## Scripted runs through window.__game
 
-In development, `window.__game` gives:
+`window.__game` gives:
 
-- `state()`: the current `GameState`.
+- `state`: the current `GameState`.
+- `progress`: the saved progress.
 - `advance(ms)`: moves the simulation forward.
-- `restart(seed)`: starts a new run with that seed.
+- `restart()`: starts a new run with the last thought.
 
 Scripted runs use these calls to reach each end: `class`, `home` and `late`.
 

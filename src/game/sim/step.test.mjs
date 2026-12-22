@@ -233,6 +233,18 @@ test('scripted: facing the gate ghost through three good breaths reaches class',
   assert.equal(s.phase, 'ended');
 });
 
+test('scripted: standing between ghosts ends at home, waiting ends late', () => {
+  const s = fresh();
+  put(s, 0, 31.5, 0);
+  put(s, 1, 28.5, 0);
+  run(s, NONE, 60);
+  assert.equal(s.outcome, 'home');
+  const l = fresh();
+  l.ghosts.forEach((g) => { g.mode = 'human'; });
+  run(l, NONE, 181);
+  assert.equal(l.outcome, 'late');
+});
+
 test('sprinting right alone does not reach class', () => {
   const s = fresh();
   s.ghosts.forEach((g) => { g.mode = 'drift'; });

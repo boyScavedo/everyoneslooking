@@ -42,6 +42,8 @@ Write every cut here, with the time and who decided.
 
 | Time | What was cut | Who decided | Why |
 | --- | --- | --- | --- |
+| 15:20 | Life simulation from the design report v2 | Jeevan | Too big for today. Single ideas were taken, see DECISIONS.md |
+| 15:20 | Live link | Jeevan | Moved to about 17:00, after the core game works |
 
 ## Submission checklist
 
