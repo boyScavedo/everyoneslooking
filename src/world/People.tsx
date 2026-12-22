@@ -42,6 +42,7 @@ function useClone(modelId: string, makeFace: () => THREE.Group) {
     return map;
   }, [gltf, mixer, scene]);
   useEffect(() => () => { mixer.stopAllAction(); }, [mixer]);
+  const current = useRef('');
   const play = (name: string, rate = 1, once = false) => {
     const next = actions[name];
     if (!next) return;
@@ -49,24 +50,31 @@ function useClone(modelId: string, makeFace: () => THREE.Group) {
       next.setLoop(THREE.LoopOnce, 1);
       next.clampWhenFinished = true;
     }
-    if (once || !next.isRunning() || next.getEffectiveWeight() < 0.99) {
-      for (const k in actions) if (k !== name) actions[k].fadeOut(0.18);
-      next.reset().fadeIn(0.18).play();
+    // Only on a change of clip: a fade that restarts every frame never gets past its first frame.
+    if (once || current.current !== name) {
+      if (actions[current.current]) actions[current.current].fadeOut(0.18);
+      next.reset().fadeIn(current.current ? 0.18 : 0).play();
+      current.current = name;
     }
     next.setEffectiveTimeScale(rate);
   };
   // The chin comes up on top of the clip. The clip's own pose is put back first, because the mixer skips still bones.
   const pose = useMemo(() => {
     const head = scene.getObjectByName('head'), own = head?.quaternion.clone();
-    return (dt: number, up: boolean) => {
+    const root = scene.getObjectByName('root');
+    let rootY = root?.position.y ?? 0;
+    // hop scales how high the clip throws the body up at each step.
+    return (dt: number, up: boolean, hop = 1) => {
       if (head && own) head.quaternion.copy(own);
+      if (root) root.position.y = rootY;
       mixer.update(dt);
+      if (root) { rootY = root.position.y; root.position.y = rootY * hop; }
       if (!head || !own) return;
       own.copy(head.quaternion);
       if (up) head.quaternion.multiply(CHIN_UP);
     };
   }, [scene, mixer]);
-  return { scene, mixer, play, pose, face: scene.userData.face as THREE.Group };
+  return { scene, mixer, actions, play, pose, face: scene.userData.face as THREE.Group };
 }
 
 /** His face follows the fear: 0 calm to 1 panic. Child order comes from scaredFace. */
@@ -82,10 +90,14 @@ function setFear(face: THREE.Group, fear: number) {
 const REDUCED = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clampRate = (v: number) => Math.min(1.3, Math.max(0.6, v));
+const smooth = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v, a, b);
+// Metres he covers in one full cycle of each clip, from the leg swing of the model. Keeps the feet from sliding.
+const WALK_STRIDE = 1.6;
+const RUN_STRIDE = 2.7;
 const easeOut = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 
 function Hero() {
-  const { scene, face, play, pose } = useClone('character-male-a', scaredFace);
+  const { scene, face, actions, pose } = useClone('character-male-a', scaredFace);
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const fear = useRef(0);
@@ -94,6 +106,7 @@ function Hero() {
   const accel = useRef(0);
   const squash = useRef(0);
   const wasSprint = useRef(false);
+  const gait = useRef({ move: 0, run: 0, phase: 0, pitch: 0, pitchV: 0, bank: 0 });
 
   useEffect(() => {
     const made: { dispose(): void }[] = [];
@@ -118,7 +131,7 @@ function Hero() {
     const lvl = game.anxiety;
     fear.current += (lvl / 100 - fear.current) * (1 - Math.exp(-5 * h));
     setFear(face, fear.current);
-    // Speed picks the clip. Speed changes lean him; a stop from a sprint squashes him.
+    // Speed changes lean him; a stop from a sprint squashes him.
     const moving = p.speed > 0.15;
     const sprinting = moving && game.player.running;
     accel.current += ((p.speed - prevSpeed.current) / Math.max(dt, 1e-4) - accel.current) * (1 - Math.exp(-8 * h));
@@ -127,11 +140,31 @@ function Hero() {
     wasSprint.current = sprinting;
     squash.current = Math.max(0, squash.current - h);
     const sq = squash.current / 0.2;
-    // In a stay he turns to the ghost. Otherwise he faces his heading, at 0.55 so his face stays visible.
+    // In a stay he turns to the ghost. Otherwise he faces where he goes, a little toward the camera on the sides.
     const st = game.staying;
     const idx = st ? strangers.findIndex((s) => s.id === st.strangerId) : -1;
-    const want = idx >= 0 ? Math.atan2(view.ghosts[idx].x - p.x, view.ghosts[idx].z - p.z) : game.player.heading * 0.55;
-    turn.current += wrap(want - turn.current) * (1 - Math.exp(-12 * h));
+    const want = idx >= 0 ? Math.atan2(view.ghosts[idx].x - p.x, view.ghosts[idx].z - p.z) : game.player.heading - 0.3 * Math.sin(game.player.heading);
+    const turned = wrap(want - turn.current) * (1 - Math.exp(-13 * h));
+    turn.current = wrap(turn.current + turned);
+    // Legs: idle, walk and sprint blend by speed. The step moves on with the metres walked, so feet and ground agree.
+    const go = gait.current;
+    const k = 1 - Math.exp(-14 * h);
+    if (go.move < 0.03 && moving) go.phase = 0;
+    go.move += ((st || !moving ? 0 : smooth(0.1, 1.4, p.speed)) - go.move) * k;
+    go.run += (smooth(2.8, 4.8, p.speed) - go.run) * k;
+    go.phase = (go.phase + (p.speed * Math.min(dt, 0.1)) / (WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * go.run)) % 1;
+    for (const [name, weight] of [['idle', 1 - go.move], ['walk', go.move * (1 - go.run)], ['sprint', go.move * go.run]] as const) {
+      const a = actions[name];
+      if (!a.isRunning()) a.play().setEffectiveTimeScale(name === 'idle' ? 1 : 0);
+      a.setEffectiveWeight(weight);
+      if (name !== 'idle') a.time = go.phase * a.getClip().duration;
+    }
+    // The body follows late: it leans into a start, tips past upright on a stop, and banks into a turn.
+    const pitch = REDUCED ? 0 : Math.max(-0.16, Math.min(0.16, accel.current * 0.02)) + 0.1 * go.run * go.move;
+    go.pitchV += ((pitch - go.pitch) * 170 - 15 * go.pitchV) * h;
+    go.pitch += go.pitchV * h;
+    const bank = REDUCED ? 0 : Math.max(-0.2, Math.min(0.2, (-turned / Math.max(h, 1e-4)) * 0.035)) * go.move;
+    go.bank += (bank - go.bank) * (1 - Math.exp(-9 * h));
     if (group.current) {
       group.current.position.set(p.x, 0, p.z);
       group.current.rotation.y = turn.current;
@@ -140,16 +173,13 @@ function Hero() {
     }
     if (body.current) {
       const bp = !REDUCED && st ? st.cycle.progress : 0;
-      const lean = REDUCED ? 0 : Math.max(-0.12, Math.min(0.12, accel.current * 0.03));
-      body.current.rotation.x = lean - 0.1 * fear.current; // he leans away
+      body.current.rotation.x = go.pitch - 0.1 * fear.current * (1 - go.move); // standing, he leans away
+      body.current.rotation.z = go.bank;
       const breath = 1 + 0.04 * bp;
       const sx = (1 + 0.06 * sq) * breath;
       body.current.scale.set(sx, (1 - 0.08 * sq) * breath, sx);
     }
-    if (st || !moving) play('idle');
-    else if (game.player.running) play('sprint', clampRate(p.speed / 5.2));
-    else play('walk', clampRate(p.speed / 2.6));
-    pose(dt, true);
+    pose(dt, true, 1 - 0.6 * go.run * go.move); // the sprint clip hops half a metre, too much for a scared run
   });
 
   return (

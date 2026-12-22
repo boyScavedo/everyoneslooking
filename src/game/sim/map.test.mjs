@@ -20,6 +20,18 @@ test('nobody ends up inside a solid', () => {
     assert.ok(Math.hypot(o.x - s.x, o.z - s.z) >= s.r + 0.349);
   }
 });
+test('walking straight into something leads him around it', () => {
+  for (const [x, z, moveX, moveZ] of [[19, -4, 1, 0], [23, -7, 0, 1], [27, -4, -1, 0]]) {
+    const s = createRun({ seed: 1, mode: 'story', strangers, progress });
+    s.phase = 'street';
+    s.ghosts.forEach((g) => { g.mode = 'human'; });
+    Object.assign(s.player, { x, z });
+    for (let i = 0; i < 60 * 5; i++) step(s, { moveX, moveZ, run: false, action: false }, 1 / 60);
+    const gone = moveX ? (s.player.x - x) * moveX : (s.player.z - z) * moveZ;
+    assert.ok(gone > 6, `from ${x},${z} only ${gone.toFixed(1)} m`);
+  }
+});
+
 test('the wall stops him beside the gate, also when Sita is human', () => {
   const s = createRun({ seed: 1, mode: 'story', strangers, progress });
   s.phase = 'street';

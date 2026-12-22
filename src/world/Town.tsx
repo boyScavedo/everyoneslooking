@@ -166,7 +166,7 @@ function flowers(b: Builder, x: number, z: number, w: number, d: number, seed: n
 function build(b: Builder) {
   const roll = dice(11);
   // Ground. The park is lawn with a paved way, the yard is brick, the courtyard is pale stone.
-  b.box([60, -0.35, -12], [170, 0.5, 60], '#6E8F4B');
+  b.box([42, -0.35, -12], [206, 0.5, 60], '#6E8F4B');
   b.box([19, -0.05, 0], [42, 0.1, 6.4], '#CDBB98');
   b.box([23, -0.045, -5], [9, 0.1, 6.6], '#CDBB98');
   b.box([60, -0.05, -0.4], [40, 0.1, 17.2], '#C98D6B');
@@ -186,11 +186,15 @@ function build(b: Builder) {
 
   // Park: hedge, then the road he does not walk on, then houses across it.
   b.box([17, 0.45, -8.2], [46, 0.9, 0.7], '#4F7A3A');
-  b.box([14, -0.04, -12.6], [58, 0.1, 6.4], '#4A535E');
-  for (let x = -12; x < 42; x += 3.4) b.box([x, 0.02, -12.6], [1.6, 0.01, 0.14], '#E8E4D8');
-  b.box([14, 0.02, -9.1], [58, 0.16, 0.9], '#B9BDBF');
-  b.box([14, 0.02, -16.8], [58, 0.16, 2], '#B9BDBF');
-  for (let i = 0; i < 8; i++) b.model(B(FRONTS[(i * 3) % 8]), [-13 + i * 7, 0, -17.6], { w: 6.6, front: true });
+  b.box([-9, -0.04, -12.6], [104, 0.1, 6.4], '#4A535E');
+  for (let x = -59; x < 41; x += 3.4) b.box([x, 0.02, -12.6], [1.6, 0.01, 0.14], '#E8E4D8');
+  b.box([-10, 0.02, -9.1], [100, 0.16, 0.9], '#B9BDBF');
+  b.box([-10, 0.02, -16.8], [100, 0.16, 2], '#B9BDBF');
+  for (let i = -4; i < 8; i++) b.model(B(FRONTS[((i + 8) * 3) % 8]), [-13 + i * 7, 0, -17.6], { w: 6.6, front: true });
+  // The road goes under the first tea house. Cars come and go through this opening.
+  b.box([46.9, 2.3, -12.6], [12, 4.6, 7], '#9A8573');
+  b.box([40.86, 1.75, -12.6], [0.08, 3.5, 6], '#1B2128');
+  b.box([40.84, 3.65, -12.6], [0.3, 0.35, 6.6], '#EFE8D8');
   flowers(b, 6.5, 4.1, 3.4, 0.9, 3);
   flowers(b, 24, 4.1, 5, 0.9, 5);
   flowers(b, 33, -4.1, 4, 0.9, 7);
@@ -317,24 +321,33 @@ function build(b: Builder) {
   }
 }
 
-/** Traffic on the road behind the park. It is far from where he walks. */
+/** Cars keep left, as in Nepal. dir 1 drives to the right, on the far lane. */
+const CARS = [
+  { path: M.taxi, dir: 1, at: 0 }, { path: M.bus, dir: 1, at: 52 },
+  { path: M.taxi, dir: -1, at: 26 }, { path: M.taxi, dir: -1, at: 71 },
+];
+const ROAD = { from: -52, to: 47 }; // both ends are out of sight: far left, and under the tea house
 function Traffic({ scene }: { scene: (path: string) => THREE.Object3D }) {
   const cars = useRef<THREE.Group>(null);
-  const models = useMemo(() => [M.taxi, M.bus].map((path, i) => {
+  const models = useMemo(() => CARS.map(({ path, dir }) => {
     const b = new Builder(scene);
-    b.model(path, [0, 0, 0], { w: i ? 6.6 : 4.2 });
+    b.model(path, [0, 0, 0], { h: path === M.bus ? 2.9 : 1.7, ry: path === M.bus ? ((dir + 1) * Math.PI) / 2 : (dir * Math.PI) / 2 }); // the bus model looks along -x, the taxi along +z
     return b.build();
   }), [scene]);
   useFrame(({ clock }) => {
     if (!cars.current) return;
-    const t = clock.elapsedTime;
-    cars.current.children[0].position.x = ((t * 7) % 110) - 45;
-    cars.current.children[1].position.x = 60 - ((t * 5 + 40) % 130);
+    const t = clock.elapsedTime, length = ROAD.to - ROAD.from;
+    cars.current.children.forEach((car, i) => {
+      const { dir, at } = CARS[i];
+      const gone = (t * (dir > 0 ? 6.5 : 7.5) + at) % length;
+      car.position.x = dir > 0 ? ROAD.from + gone : ROAD.to - gone;
+      car.position.y = 0.012 * Math.sin(t * 9 + i * 2); // soft springs
+      car.rotation.z = 0.006 * Math.sin(t * 5.3 + i);
+    });
   });
   return (
     <group ref={cars}>
-      <group position={[0, 0, -11]}><primitive object={models[0]} /></group>
-      <group position={[0, 0, -14.2]} rotation-y={Math.PI}><primitive object={models[1]} /></group>
+      {models.map((m, i) => <group key={i} position={[0, 0, CARS[i].dir > 0 ? -14.1 : -11.1]}><primitive object={m} /></group>)}
     </group>
   );
 }

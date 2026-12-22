@@ -30,7 +30,7 @@ function Clock() {
 function Rig({ level }: { level: number }) {
   const { gl, scene, camera, size } = useThree();
   const cam = camera as THREE.PerspectiveCamera;
-  const s = useMemo(() => ({ at: new THREE.Vector3(2, 1.2, 0), want: new THREE.Vector3(), look: new THREE.Vector3(), lead: 0, dist: 12, fov: 40, title: 1, time: 0, day: null as boolean | null }), []);
+  const s = useMemo(() => ({ at: new THREE.Vector3(2, 1.2, 0), want: new THREE.Vector3(), look: new THREE.Vector3(), leadX: 0, leadZ: 0, dist: 12, fov: 40, title: 1, time: 0, day: null as boolean | null }), []);
   const moon = useMemo(() => { const l = new THREE.DirectionalLight('#CFE3F2', 1.9); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.normalBias = 0.05; Object.assign(l.shadow.camera, { left: -SPAN / 2, right: SPAN / 2, top: 16, bottom: -12, far: 60 }); return l; }, []);
   const sky = useMemo(() => new THREE.HemisphereLight(), []);
   const { composer, bloom } = useMemo(() => {
@@ -75,14 +75,16 @@ function Rig({ level }: { level: number }) {
     const k = 1 - Math.exp(-6 * dt);
     // Look ahead in the walking direction, scaled by speed. Zero while staying, ended or on the title.
     const moving = staying || ended || game.phase === 'title' ? 0 : 1.6 * Math.min(1, view.player.speed / WALK);
-    s.lead += (moving - s.lead) * (1 - Math.exp(-2.5 * dt));
-    const h = game.player.heading;
+    // Eased as a direction, so a turn swings the camera slowly instead of throwing it across.
+    const h = game.player.heading, slow = 1 - Math.exp(-1.8 * dt);
+    s.leadX += (Math.sin(h) * moving - s.leadX) * slow;
+    s.leadZ += (Math.cos(h) * moving * 0.5 - s.leadZ) * slow;
     // In a stay, aim between the hero and the ghost being faced.
     const gi = game.staying ? game.ghosts.findIndex((g) => g.strangerId === game.staying?.strangerId) : -1;
     const pair = staying && gi >= 0;
     const gx = pair ? view.ghosts[gi].x : view.player.x, gz = pair ? view.ghosts[gi].z : view.player.z;
     const mx = (view.player.x + gx) / 2, mz = (view.player.z + gz) / 2;
-    s.want.set(mx + Math.sin(h) * s.lead, 1.2, mz * 0.9 + Math.cos(h) * s.lead * 0.5);
+    s.want.set(mx + s.leadX, 1.2, mz * 0.9 + s.leadZ);
     if (Math.abs(s.at.x - s.want.x) > 20) s.at.copy(s.want); // a new day, not a camera ride
     s.at.lerp(s.want, k);
     s.title += ((game.phase === 'title' ? 1 : 0) - s.title) * (1 - Math.exp(-2 * dt));

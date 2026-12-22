@@ -191,7 +191,18 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
   if (state.breath <= 0) h.exhausted = true;
   if (state.breath >= 20) h.exhausted = false;
   const gate = state.ghosts[GATE];
+  const hitX = p.x, hitZ = p.z;
   pushOut(p, BODY);
+  const offX = p.x - hitX, offZ = p.z - hitZ, off = Math.hypot(offX, offZ);
+  if (off > 1e-9 && moving && !still) {
+    // Walking into something round leads him around it, at 70 % speed or more, so he never sticks to it.
+    let tx = -offZ / off, tz = offX / off;
+    let along = h.vx * tx + h.vz * tz;
+    if (Math.abs(along) < 0.05 ? tx * 0.5 - tz * Math.sign(p.z) < 0 : along < 0) { tx = -tx; tz = -tz; along = -along; }
+    const more = Math.max(0, 0.7 * speed - along) * dt;
+    p.x += tx * more;
+    p.z += tz * more;
+  }
   p.z = clamp(p.z, -HALF, HALF);
   // The college wall has one opening, and Sita stands in it.
   const open = gate.mode === 'human' && Math.abs(p.z) <= GATE_HALF;
