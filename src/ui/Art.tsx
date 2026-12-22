@@ -168,18 +168,22 @@ export function Leaving({ outcome }: { outcome: 'home' | 'late' | 'class' }) {
     </svg>
   );
 }
-/** Behind the Esc menu: a bench under a tree, and nobody looking. */
-export function Resting() {
+/** Behind the Esc menu: a bench under a tree. Calm, it is a sunny park. The more anxious he is, the darker it gets and the more of them stand around him. */
+export function Resting({ level }: { level: 0 | 1 | 2 }) {
+  const [sky, sun, hill, leaf, light] = [['#bfe0d4', '#fff3d0', '#8fc3a0', '#4b8655', '#5f9a63'], ['#a9b9c4', '#d5dde1', '#7f9a96', '#4d6f64', '#5e8075'], ['#33344f', '#a5485b', '#26283d', '#1f3038', '#2a3f45']][level];
   return (
     <svg className="art-scape" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
-      <rect width="1600" height="900" fill="#bfe0d4" />
-      <circle cx="800" cy="190" r="78" fill="#fff3d0" />
-      <path d="M0 900V700Q420 560 860 660T1600 590V900z" fill="#8fc3a0" />
-      <path d="M1390 900V380h64v520z" fill="#7a5233" /><circle cx="1420" cy="230" r="230" fill="#4b8655" /><circle cx="1250" cy="300" r="140" fill="#5f9a63" /><circle cx="1560" cy="330" r="150" fill="#5f9a63" />
-      <path d="M700 230q22 -24 44 0q22 -24 44 0M900 120q16 -18 32 0q16 -18 32 0" stroke={INK} strokeWidth="7" strokeLinecap="round" fill="none" />
+      <rect width="1600" height="900" fill={sky} />
+      <circle cx="800" cy="190" r="78" fill={sun} />
+      <path d="M0 900V700Q420 560 860 660T1600 590V900z" fill={hill} />
+      <path d="M1390 900V380h64v520z" fill="#7a5233" /><circle cx="1420" cy="230" r="230" fill={leaf} /><circle cx="1250" cy="300" r="140" fill={light} /><circle cx="1560" cy="330" r="150" fill={light} />
+      {level === 0 && <path d="M700 230q22 -24 44 0q22 -24 44 0M900 120q16 -18 32 0q16 -18 32 0" stroke={INK} strokeWidth="7" strokeLinecap="round" fill="none" />}
+      {level === 1 && <path d="M690 250a50 50 0 0 1 60 -60a70 70 0 0 1 130 10a46 46 0 0 1 20 90H720a30 30 0 0 1 -30 -40z" fill="#e6ecef" />}
+      {level === 1 && <><Folk x={610} y={430} s={1.9} hair={2} tone="#6f8595" /><Folk x={1270} y={420} s={1.95} hair={1} tone="#6f8595" /></>}
+      {level > 1 && <><Folk x={930} y={210} s={1.65} hair={1} tone="#4a5a6d" /><Folk x={540} y={370} s={2.15} hair={3} tone="#55667a" /><Folk x={1240} y={350} s={2.2} tone="#55667a" /></>}
       <path d="M800 900V600M1420 900V600" stroke="#5e3d25" strokeWidth="26" />
-      {[610, 690, 770].map((y) => <rect key={y} x="750" y={y} width="720" height="56" rx="12" fill="#a8743f" />)}
-      <g className="art-rise"><g transform="translate(910 460) scale(2)"><Boy mood="happy" /></g></g>
+      {[610, 690, 770].map((y) => <rect key={y} x="750" y={y} width="720" height="56" rx="12" fill={level > 1 ? '#7a5540' : '#a8743f'} />)}
+      <g className="art-rise"><g transform="translate(910 460) scale(2)"><Boy mood={level === 0 ? 'happy' : level === 1 ? 'worried' : 'scared'} /></g></g>
     </svg>
   );
 }

@@ -106,6 +106,8 @@
 .st-end-home { color: #fff6e0; background: #33436a; }
 .st-end-late { background: #e8b2a0; }
 .st-pause { background: #bfe0d4; gap: 6px; }
+.st-pause-1 { background: #a9b9c4; }
+.st-pause-2 { color: #fff6e0; background: #33344f; }
 .st-pause .st-again { padding: 6px 12px; }
 body:has(.st-pause, .st-settings) .wh-say { opacity: 0; }
 .st-end > :not(svg) { position: relative; }
