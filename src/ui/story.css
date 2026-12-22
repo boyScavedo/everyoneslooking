@@ -85,10 +85,11 @@
 .st-flash { position: absolute; inset: 0; background: #fff; animation: st-flash 0.5s ease-out both; }
 .st-frame { position: absolute; inset: 0; border: 14px solid #fffaf0; border-bottom-width: 26px; }
 .st-rec { position: absolute; top: 30px; left: 34px; display: flex; align-items: center; gap: 14px; padding: 10px 20px 7px; border-radius: 6px 18px 18px 18px; background: #fffaf0; color: #22303c; font: 800 26px/1.1 var(--font-baloo), system-ui, sans-serif; }
+.st-rec, .st-words, .st-skips { zoom: 0.7; }
 .st-rec i { display: flex; gap: 6px; margin-top: -4px; }
 .st-rec s { width: 11px; height: 11px; border-radius: 50%; background: #d9d2c3; }
 .st-rec s.st-on { background: #d81b66; }
-.st-words { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: 640px; max-width: calc(var(--vw) * 90); padding: 16px 28px 14px; border-radius: 6px 24px 24px 24px; background: #fffaf0; color: #22303c; box-shadow: 0 14px 36px rgba(9, 14, 22, 0.35); animation: st-in 0.25s ease-out both; }
+.st-words { position: absolute; bottom: 54px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: 640px; max-width: calc(var(--vw) * 90); padding: 16px 28px 14px; border-radius: 6px 24px 24px 24px; background: #fffaf0; color: #22303c; box-shadow: 0 14px 36px rgba(9, 14, 22, 0.35); animation: st-in 0.25s ease-out both; }
 .st-words small { font: 600 20px/1.2 var(--font-baloo), system-ui, sans-serif; color: #55636f; opacity: 1; }
 .st-words small b { font-weight: 800; color: #c4135a; }
 .st-was { margin-top: 2px; font-size: 16px; color: #66727d; }
