@@ -27,6 +27,13 @@ Planning. No code yet. The first code task is R1-1 in [docs/roles/1-gameplay.md]
 - [AGENTS.md](AGENTS.md): the first file a coding agent or teammate reads.
 - [docs/WORKFLOW.md](docs/WORKFLOW.md): branches, pull requests and the git commands for each step.
 - [docs/SCHEDULE.md](docs/SCHEDULE.md): event rules, the timeline, cut order and the submission checklist.
+- [docs/GAME.md](docs/GAME.md): the rules of the game.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is laid out and who owns each part.
+- [docs/CONTRACT.md](docs/CONTRACT.md): shared types and function signatures.
+- [docs/LOOK.md](docs/LOOK.md): how the game looks and sounds.
+- [docs/AI.md](docs/AI.md): the AI part of the game: routes, rules and fallback.
+- [docs/TESTING.md](docs/TESTING.md): what is tested and how.
+- [docs/DECISIONS.md](docs/DECISIONS.md): decisions made for the game, with the reasons.
 - [docs/roles/1-gameplay.md](docs/roles/1-gameplay.md): role 1 tasks R1-1 to R1-8.
 - [docs/roles/2-visuals.md](docs/roles/2-visuals.md): role 2 tasks R2-1 to R2-10.
 - [docs/roles/3-ai-story.md](docs/roles/3-ai-story.md): role 3 tasks R3-1 to R3-9.
