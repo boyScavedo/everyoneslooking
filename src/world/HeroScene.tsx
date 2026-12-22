@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { CameraRig } from './CameraRig';
 import { heroState, type ViewState } from './fakeState';
 import { Person } from './Person';
@@ -7,6 +7,10 @@ import { Street } from './Street';
 /** Task R2-2: the hero frame. Render inside a <Canvas flat>. */
 export function HeroScene({ view = heroState }: { view?: ViewState }) {
   const state = useRef(view);
+  // The camera rig reads the ref, so keep it current when the view changes.
+  useEffect(() => {
+    state.current = view;
+  }, [view]);
   const { player, ghosts } = view;
   return (
     <>
