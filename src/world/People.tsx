@@ -354,7 +354,7 @@ function Stranger({ index }: { index: number }) {
     }
 
     // Size eases with a small overshoot: a spring, about 0.3 s.
-    const size = ended ? Math.min(gh.size, 1) : gh.size;
+    const size = ended || talk.id === s.id ? Math.min(gh.size, 1) : gh.size;
     if (!growT.current) growT.current = size;
     growV.current += ((size - growT.current) * 324 - 23.4 * growV.current) * h;
     growT.current += growV.current * h;
@@ -373,7 +373,7 @@ function Stranger({ index }: { index: number }) {
     const sx = (onGround ? 2 - reveal : 1) * flinch;
     // A ghost is stretched tall and looms. Every good breath makes it more like a person.
     const loom = showHuman ? 0 : 1 - 0.7 * calm.current;
-    b.scale.set(sx, reveal * flinch * (1 + 0.35 * loom), sx);
+    b.scale.set(sx, reveal * flinch * (1 + (talk.id === s.id ? 0.1 : 0.35) * loom), sx);
     b.rotation.x = tiltAmt.current + 0.2 * loom;
     b.rotation.z = Math.sin(t * 0.9 + index) * 0.08 * swayAmt.current;
 
@@ -384,7 +384,7 @@ function Stranger({ index }: { index: number }) {
     }
     if (!greeting.current || walks) {
       if (walks) play('walk', clampRate(speed / 1.6));
-      else play(showHuman ? 'idle' : 'holding-both');
+      else play('idle');
     }
     if (dist <= 30) pose(dt, !showHuman); // far strangers do not need their clips
   });

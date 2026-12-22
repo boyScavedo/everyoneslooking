@@ -252,3 +252,11 @@ stateDiagram-v2
 
 - Friends walk in groups of one to three and stop at each end, others stand in circles and take turns talking, some wait alone. They step around him, each other and every solid thing.
 - E says hi to the nearest one. That person turns to him, answers, keeps their own colours, and it takes away 3 anxiety once.
+
+## From anxiety to pride
+
+- Every day opens with a drawn morning. The first day tells the story; later days change with the day number, yesterday's ending and the people you know.
+- On the street, high anxiety darkens the edges, brings watching eyes and shows "Everyone's looking."
+- Each person you turn human makes the walk 10% calmer. After three people the words become a question, after five an exclamation, and the eyes smile.
+- The menu changes with pride: every person you know adds 1 and every arrival adds 2, out of 10. The crowd gets its colour back and the title ends in "?" and then "!".
+- Street sounds play only on the street and, quietly, in the replay. The menu, the morning and the results keep the music only.

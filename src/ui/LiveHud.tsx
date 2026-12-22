@@ -6,7 +6,7 @@ import { Hud } from './Hud';
 import { WorldHud } from './WorldHud';
 import type { HudState } from './hudState';
 import { FEED } from '../content/story';
-import { game, phone, strangers, talk, text, togglePhone, view } from '../game/run';
+import { game, phone, pride, strangers, talk, text, togglePhone, view } from '../game/run';
 import { useLive } from './useLive';
 
 // Prachi's HUD, fed by the real game.
@@ -16,8 +16,8 @@ const walking = () => game.phase === 'street' || game.phase === 'stay' || game.p
 /** Anxiety and the phone. Place over the canvas. */
 export function LiveHud() {
   const live = useLive(() => walking() && { ...NONE, elapsed: Math.floor(game.elapsed * 3.34) / 3.34, anxiety: Math.round(game.anxiety) });
-  const chat = useLive(() => ({ all: phone.messages.slice(), ask: talk.id ? -1 : phone.ask, open: phone.open && !talk.id, unread: phone.unread, typing: phone.typing, closed: phone.closed }));
-  return live ? <Hud view={live} messages={chat.all} options={FEED[chat.ask]?.options} onPick={text} open={chat.open} unread={chat.unread} typing={chat.typing} closed={chat.closed} onToggle={togglePhone} /> : null;
+  const chat = useLive(() => ({ all: phone.messages.slice(), ask: talk.id ? -1 : phone.ask, open: phone.open && !talk.id, unread: phone.unread, typing: phone.typing, closed: phone.closed, proud: pride() >= 0.7 }));
+  return live ? <Hud view={live} messages={chat.all} options={FEED[chat.ask]?.options} onPick={text} open={chat.open} unread={chat.unread} typing={chat.typing} closed={chat.closed} onToggle={togglePhone} proud={chat.proud} /> : null;
 }
 
 const HEAR = 9; // metres
@@ -42,7 +42,7 @@ export function LiveWorldHud() {
     const on = walking(), stay = on ? game.staying : null;
     wait.current -= dt;
     if (stay || wait.current <= 0) {
-      const breath = on ? Math.round(game.breath) : 100;
+      const breath = on && !talk.id ? Math.round(game.breath) : 100;
       if (stay || ring.staying || ring.breath !== breath) setRing({ ...NONE, breath, staying: stay && { cycle: { ...stay.cycle } } });
     }
     if (wait.current > 0) return;
@@ -53,7 +53,7 @@ export function LiveWorldHud() {
       const human = g.mode === 'human';
       if (!human) since.current[i] = -1;
       else if (!(since.current[i] >= 0)) since.current[i] = game.elapsed;
-      if (!on) return;
+      if (!on || talk.id) return; // the talk box shows the words
       if (stay) { if (g.strangerId === stay.strangerId) best = i; return; }
       const fresh = human && game.elapsed - since.current[i] < LINGER;
       if ((human && !fresh) || g.mode === 'follow') return; // someone he avoided says nothing more

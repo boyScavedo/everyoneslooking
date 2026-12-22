@@ -18,17 +18,18 @@ interface Props {
   typing?: string;
   closed?: boolean;
   onToggle?: () => void;
+  proud?: boolean;
 }
 
 /** Screen HUD: how afraid he is, and his phone. Place over the canvas. */
-export function Hud({ view, messages = [], options, onPick, open = false, unread = 0, typing, closed, onToggle }: Props) {
+export function Hud({ view, messages = [], options, onPick, open = false, unread = 0, typing, closed, onToggle, proud }: Props) {
   const anxiety = Math.round(Math.min(100, Math.max(0, view.anxiety)));
   const [, mood, colour] = MOODS.find(([top]) => anxiety < top)!;
   const time = wallClock(view.elapsed), newest = messages[messages.length - 1];
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none', overflow: 'hidden' }}>
       <div className="hd-fear">
-        <p>Anxiety <span>{mood}</span></p>
+        <p>Anxiety <span>{proud && anxiety < 50 ? 'Let them look' : mood}</span></p>
         <div className="hd-track" role="meter" aria-label="Anxiety" aria-valuenow={anxiety} aria-valuemin={0} aria-valuemax={100}>
           <div style={{ transform: `scaleX(${anxiety / 100})`, background: colour }} />
         </div>

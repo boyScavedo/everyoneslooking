@@ -79,7 +79,7 @@ export function startSound(): () => void {
     const src = ctx.createBufferSource();
     const g = ctx.createGain();
     src.buffer = buf;
-    g.gain.value = gain * settings.sound;
+    g.gain.value = gain;
     src.connect(g);
     if (pan) {
       const p = ctx.createStereoPanner();
@@ -99,7 +99,7 @@ export function startSound(): () => void {
     const g = ctx.createGain();
     src.buffer = buf;
     src.loop = true;
-    g.gain.value = gain * settings.sound;
+    g.gain.value = gain;
     src.connect(g);
     g.connect(to);
     src.start();
@@ -138,6 +138,7 @@ export function startSound(): () => void {
     const p = view.player;
     const ph = game.phase;
     const day = ph === 'replay' || ph === 'results';
+    const page = ph === 'title' || ph === 'results'; // a full page covers the street, so the street is silent
     if (day && out && (ph !== lastPhase || replay.index !== lastClip)) play('ui-click.mp3', 0.4, out.sfx);
     lastClip = replay.index;
     if (ph === 'street' && lastPhase !== 'street' && lastPhase !== 'stay' && lastPhase !== 'therapist') {
@@ -156,14 +157,16 @@ export function startSound(): () => void {
       nextBar = at - 0.05 + BAR;
       bar += 1;
     }
-    out.birds.gain.setTargetAtTime(day ? 0.5 : 0, now, 0.15);
-    out.air.gain.setTargetAtTime(day ? 0.1 : 1, now, 0.08);
+    out.sfx.gain.setTargetAtTime(settings.sound, now, 0.05);
+    out.birds.gain.setTargetAtTime(ph === 'replay' ? 0.5 : 0, now, 0.15);
+    out.air.gain.setTargetAtTime((page ? 0 : day ? 0.1 : 1) * settings.sound, now, page ? 0.12 : 0.4);
 
     const footTarget = ph === 'street' || ph === 'replay' ? clamp(p.speed / WALK, 0, 1) * 0.5 : 0;
     out.foot.gain.setTargetAtTime(footTarget, now, 0.05);
     if (out.footSrc) out.footSrc.playbackRate.value = game.player.running ? 1.6 : 1;
 
-    for (let i = 0; i < game.ghosts.length; i++) {
+    if (page) near.clear();
+    for (let i = 0; !page && i < game.ghosts.length; i++) {
       const g = game.ghosts[i];
       const d = Math.hypot(g.x - game.player.x, g.z - game.player.z);
       if (d > SEE * 1.5) near.delete(i);
@@ -177,7 +180,7 @@ export function startSound(): () => void {
       }
     }
 
-    if (day || game.anxiety < 30) {
+    if (day || page || game.anxiety < 30) {
       nextBeat = now;
     } else if (now >= nextBeat) {
       const bpm = 60 + ((game.anxiety - 30) / 70) * 80;
@@ -195,6 +198,7 @@ export function startSound(): () => void {
     master.connect(c.destination);
     const bus = c.createGain();
     const air = c.createGain();
+    air.gain.value = 0;
     bus.connect(air);
     air.connect(master);
     const tune = c.createGain();
@@ -249,14 +253,19 @@ export function startSound(): () => void {
     }),
   );
 
+  // Another tab in front: no sound at all.
+  const onHide = () => { if (ctx) void (document.hidden ? ctx.suspend() : ctx.resume()); };
+
   window.addEventListener('keydown', onKey);
   window.addEventListener('pointerdown', onGesture);
+  document.addEventListener('visibilitychange', onHide);
 
   return () => {
     closed = true;
     cancelAnimationFrame(raf);
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('pointerdown', onGesture);
+    document.removeEventListener('visibilitychange', onHide);
     unsubs.forEach((f) => f());
     ctx?.close().catch(() => {});
     ctx = null;
