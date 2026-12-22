@@ -6,7 +6,7 @@ import { Hud } from './Hud';
 import { WorldHud } from './WorldHud';
 import type { HudState } from './hudState';
 import { FEED } from '../content/story';
-import { game, phone, strangers, talk, text, view } from '../game/run';
+import { game, phone, strangers, talk, text, togglePhone, view } from '../game/run';
 import { useLive } from './useLive';
 
 // Prachi's HUD, fed by the real game.
@@ -16,8 +16,8 @@ const walking = () => game.phase === 'street' || game.phase === 'stay' || game.p
 /** Anxiety and the phone. Place over the canvas. */
 export function LiveHud() {
   const live = useLive(() => walking() && { ...NONE, elapsed: Math.floor(game.elapsed * 3.34) / 3.34, anxiety: Math.round(game.anxiety) });
-  const chat = useLive(() => ({ all: phone.messages.map((m, key) => ({ key, from: m.from, text: m.text })).slice(-6), ask: talk.id ? -1 : phone.ask }));
-  return live ? <Hud view={live} messages={chat.all} options={FEED[chat.ask]?.options} onPick={text} /> : null;
+  const chat = useLive(() => ({ all: phone.messages.slice(), ask: talk.id ? -1 : phone.ask, open: phone.open && !talk.id, unread: phone.unread, typing: phone.typing, closed: phone.closed }));
+  return live ? <Hud view={live} messages={chat.all} options={FEED[chat.ask]?.options} onPick={text} open={chat.open} unread={chat.unread} typing={chat.typing} closed={chat.closed} onToggle={togglePhone} /> : null;
 }
 
 const HEAR = 9; // metres

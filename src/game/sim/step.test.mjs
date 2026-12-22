@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, step } from './step.ts';
+import { answer, createRun, leave, step } from './step.ts';
 
 const DT = 1 / 60;
 const NONE = { moveX: 0, moveZ: 0, run: false, action: false };
@@ -84,48 +84,6 @@ test('rule 3: follower can be faced, human cannot', () => {
   assert.equal(h.staying, null);
 });
 
-test('rule 4: good window is 0.825 to full plus 0.35 s', () => {
-  const early = fresh();
-  put(early, 0, 30.5, 0);
-  const e1 = run(early, mk({ action: true }), 1.7);
-  const e2 = run(early, mk(), 0.1);
-  assert.equal(breaths([...e1, ...e2])[0]?.good, true);
-  const late = fresh();
-  put(late, 0, 30.5, 0);
-  run(late, mk({ action: true }), 2.2);
-  assert.equal(breaths(run(late, mk(), 0.1))[0]?.good, true);
-  const held = fresh();
-  put(held, 0, 30.5, 0);
-  const hEv = run(held, mk({ action: true }), 2.6);
-  assert.equal(breaths(hEv)[0]?.good, false, 'holding past full+0.35 is a miss');
-  const mid = fresh();
-  put(mid, 0, 30.5, 0);
-  run(mid, mk({ action: true }), 1);
-  assert.equal(breaths(run(mid, mk(), 0.1))[0]?.good, false, 'release at 0.5 is a miss');
-});
-
-test('rule 5: release under 0.15 is a tap, no event, no anxiety', () => {
-  const s = fresh();
-  put(s, 0, 30.5, 0);
-  const ev = run(s, mk({ action: true }), 0.1);
-  const rel = run(s, mk(), 0.5);
-  assert.equal(breaths([...ev, ...rel]).length, 0);
-  assert.equal(s.anxiety, 0);
-  assert.equal(s.staying.cycle.progress, 0);
-});
-
-test('rule 6: ring shrinks from its current progress', () => {
-  const s = fresh();
-  put(s, 0, 30.5, 0);
-  run(s, mk({ action: true }), 1);
-  run(s, mk(), DT);
-  assert.ok(Math.abs(s.staying.cycle.progress - 0.5) < 0.02, 'kept at about 0.5, not 1');
-  assert.equal(s.staying.cycle.step, 'out');
-  run(s, mk(), 1.1);
-  assert.equal(s.staying.cycle.progress, 0);
-  assert.equal(s.staying.cycle.step, 'in');
-});
-
 test('rule 7: leaving needs 0.3 s of moving without a break', () => {
   const s = fresh();
   put(s, 0, 30.5, 0);
@@ -148,28 +106,6 @@ test('rule 8: walking out of a talk costs 12 and makes the gate harder, max 2', 
   assert.ok(Math.abs(s.ghosts[7].size - 1.25) < 1e-9);
   assert.ok(s.ghosts[0].size > 1, 'the avoided one grows too');
   assert.ok(s.anxiety > 11 && s.anxiety < 13);
-});
-
-test('rule 9: reveal drops anxiety 10 for rude, 25 otherwise', () => {
-  // Returns the anxiety drop caused by the final release (the reveal frame).
-  const reveal = (idx) => {
-    const s = fresh();
-    s.anxiety = 60;
-    put(s, idx, 30.5, 0);
-    for (let k = 0; k < 2; k++) {
-      run(s, mk({ action: true }), 1.7);
-      run(s, mk(), 2);
-    }
-    run(s, mk({ action: true }), 1.7);
-    const before = s.anxiety;
-    const size = s.ghosts[idx].size;
-    const ev = step(s, mk(), DT);
-    assert.ok(ev.some((e) => e.type === 'revealed'), 'revealed');
-    assert.equal(s.ghosts[idx].mode, 'human');
-    return { drop: before - s.anxiety + 4 * size };
-  };
-  assert.ok(Math.abs(reveal(1).drop - 10) < 0.5, `rude: -10 got ${reveal(1).drop}`);
-  assert.ok(Math.abs(reveal(0).drop - 25) < 0.5, 'kind: -25');
 });
 
 test('rule 10: therapist spot, once', () => {
@@ -218,22 +154,6 @@ test('rule 12: after the talk the person steps out of the middle', () => {
   assert.ok(Math.abs(s.ghosts[0].z) >= 2.3);
 });
 
-test('scripted: facing the gate ghost through three good breaths reaches class', () => {
-  const s = fresh();
-  s.ghosts.forEach((g) => { g.mode = 'human'; });
-  s.ghosts[7].mode = 'drift';
-  put(s, 7, 117, 0);
-  s.player.x = 115.5;
-  for (let k = 0; k < 3; k++) {
-    run(s, mk({ action: true }), 1.7);
-    run(s, mk(), 2);
-  }
-  assert.equal(s.ghosts[7].mode, 'human');
-  run(s, mk({ moveX: 1 }), 3);
-  assert.equal(s.outcome, 'class');
-  assert.equal(s.phase, 'ended');
-});
-
 test('scripted: standing between ghosts ends at home, waiting ends late', () => {
   const s = fresh();
   put(s, 0, 31.5, 0);
@@ -270,4 +190,39 @@ test('random inputs: no NaN, anxiety stays 0..100', () => {
       assertSane(s);
     }
   }
+});
+
+test('three replies end a talk, honest ones cost now and give back at the end', () => {
+  for (const [kind, during, after] of [[0, 66, 36], [1, 56, 36], [2, 50, 42]]) {
+    const s = fresh();
+    put(s, 0, 30.5, 0);
+    step(s, mk({ action: true }), DT);
+    assert.equal(s.staying?.strangerId, 'kind1');
+    s.anxiety = 50;
+    answer(s, kind);
+    answer(s, kind);
+    assert.equal(s.anxiety, during);
+    assert.equal(s.ghosts[0].clarity, 2);
+    assert.equal(answer(s, kind).at(-1).type, 'revealed');
+    assert.equal(s.anxiety, after);
+    assert.equal(s.ghosts[0].mode, 'human');
+    assert.equal(s.staying, null);
+    assert.deepEqual(answer(s, kind), [], 'nobody left to answer');
+  }
+});
+test('walking out of a talk counts as avoiding', () => {
+  const s = fresh();
+  put(s, 0, 30.5, 0);
+  step(s, mk({ action: true }), DT);
+  assert.equal(leave(s)[0].type, 'fled');
+  assert.equal(s.phase, 'street');
+});
+test('three replies at the gate open the way to class', () => {
+  const s = fresh();
+  s.player.x = 115.5;
+  put(s, 7, 116.5, 0);
+  step(s, mk({ action: true }), DT);
+  [2, 2, 2].forEach((k) => answer(s, k));
+  run(s, mk({ moveX: 1 }), 3);
+  assert.equal(s.outcome, 'class');
 });
