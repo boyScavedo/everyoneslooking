@@ -12,15 +12,13 @@ function inside(el: Object3D, camera: Camera, size: { width: number; height: num
   return [Math.min(size.width - right - edge, Math.max(edge, x)), Math.max(size.height * 0.1, y)];
 }
 
-/** Shown while he is short of breath from running. */
-function BreathRing({ view }: { view: HudState }) {
-  if (view.breath >= 60) return null;
-  const length = 2 * Math.PI * 60 * (view.breath / 100);
+/** A small bar at his feet while he runs, never over his face. It turns orange when he is nearly out of breath. */
+function Breath({ view }: { view: HudState }) {
+  const low = view.breath < 35;
   return (
-    <svg width="150" height="150" viewBox="-75 -75 150 150" aria-label="Breath" style={{ zoom: 'var(--ui, 1)' }}>
-      <circle r="60" fill="none" stroke="#0C1016" strokeWidth="9" strokeDasharray={`${length} 400`} transform="rotate(-90)" />
-      <circle r="60" fill="none" stroke="#fff" strokeWidth="5" strokeDasharray={`${length} 400`} transform="rotate(-90)" />
-    </svg>
+    <div role="meter" aria-label="Breath" aria-valuenow={Math.round(view.breath)} style={{ zoom: 'var(--ui, 1)', opacity: view.breath < 92 ? 1 : 0, transition: 'opacity 0.25s', width: 92, padding: 3, borderRadius: 9, background: 'rgba(12, 16, 22, 0.72)' }}>
+      <div style={{ height: 7, borderRadius: 5, background: low ? '#ff9f5a' : '#fff6e0', transformOrigin: 'left', width: Math.max(7, view.breath) + '%', transition: 'width 0.15s linear, background 0.25s' }} />
+    </div>
   );
 }
 
@@ -29,8 +27,8 @@ export function WorldHud({ view }: { view: HudState }) {
   const { player, speaker } = view;
   return (
     <>
-      <Html position={[player.x, 0.9, player.z]} center style={{ pointerEvents: 'none' }} zIndexRange={[10, 0]}>
-        <BreathRing view={view} />
+      <Html position={[player.x, 0, player.z + 0.75]} center style={{ pointerEvents: 'none' }} zIndexRange={[10, 0]}>
+        <Breath view={view} />
       </Html>
       {speaker && (
         <Html position={[speaker.x, 3.1, speaker.z]} calculatePosition={inside} center style={{ pointerEvents: 'none' }} zIndexRange={[20, 11]}>

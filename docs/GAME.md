@@ -209,7 +209,7 @@ Seven beats. Each one lists what the player sees, what the player does, and what
 |---|---|---|---|
 | 1. First 10 seconds | Blue-grey fog, the pink shirt, the clock | Walks from the start | The street is grey, and his shirt is the only colour. The clock runs. |
 | 2. First person | A figure with a yellow ring steps into his path | Notices it, keeps walking | Anxiety rises. The sentence appears above the figure. |
-| 3. First avoid | The way around, the breath ring when short of breath | Squeezes past | Anxiety jumps by 12, and Sita at the gate grows. Nobody follows. |
+| 3. First avoid | The way around, a breath bar at his feet when he runs | Squeezes past | Anxiety jumps by 12, and Sita at the gate grows. Nobody follows. |
 | 4. First stay | The ghost in front and three things to say | Stands within 2.2 m and presses Space | The street stops. Each reply makes one more part of the sentence true. |
 | 5. Therapist | A warm lit window and a door at x = 60 | Walks to the door and presses Space | Anxiety -40, breath full, 15 s of the clock is used. The first visit teaches Longer breath. |
 | 6. Going home | Anxiety near 100, the street closing in | Keeps running or stands still | At 100 he goes home. The run ends and the replay starts. |
