@@ -192,8 +192,8 @@ test('random inputs: no NaN, anxiety stays 0..100', () => {
   }
 });
 
-test('three replies end a talk, honest ones cost now and give back at the end', () => {
-  for (const [kind, during, after] of [[0, 66, 36], [1, 56, 36], [2, 50, 42]]) {
+test('three replies end a talk, kind ones calm him, pushing away makes it worse', () => {
+  for (const [kind, during, after] of [[0, 42, 32], [1, 46, 38], [2, 74, 86]]) {
     const s = fresh();
     put(s, 0, 30.5, 0);
     step(s, mk({ action: true }), DT);
@@ -202,7 +202,7 @@ test('three replies end a talk, honest ones cost now and give back at the end', 
     answer(s, kind);
     answer(s, kind);
     assert.equal(s.anxiety, during);
-    assert.equal(s.ghosts[0].clarity, 2);
+    assert.equal(s.ghosts[0].clarity, kind === 2 ? 0 : 2);
     assert.equal(answer(s, kind).at(-1).type, 'revealed');
     assert.equal(s.anxiety, after);
     assert.equal(s.ghosts[0].mode, 'human');
@@ -222,7 +222,7 @@ test('three replies at the gate open the way to class', () => {
   s.player.x = 115.5;
   put(s, 7, 116.5, 0);
   step(s, mk({ action: true }), DT);
-  [2, 2, 2].forEach((k) => answer(s, k));
+  [0, 1, 0].forEach((k) => answer(s, k));
   run(s, mk({ moveX: 1 }), 3);
   assert.equal(s.outcome, 'class');
 });

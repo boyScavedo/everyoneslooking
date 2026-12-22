@@ -129,7 +129,7 @@ function Talking() {
     <div className="st-talk st-thoughts">
       <small>{nameOf(id)}{live && <em>written live by AI</em>}<i aria-label={`${round} of 3`}>{[0, 1, 2].map((n) => <s key={n} className={n < round ? 'st-on' : undefined} />)}</i></small>
       {round === 0 && <p className="st-answer st-heard">{said?.[0]}</p>}
-      {round > 0 && <div key={round}><p className="st-said">You: {talk.you}</p><p className="st-answer">{talk.heard}</p>{round === 3 && <p className="st-truth">At the start, {nameOf(id)} really said: <b>{said?.[3]}</b></p>}</div>}
+      {round > 0 && <div key={round}><p className="st-said">You: {talk.you} <b className={talk.kind === 2 ? 'st-worse' : 'st-better'}>{['Easier to breathe', 'A little easier', 'Anxiety up'][talk.kind]}</b></p><p className="st-answer">{talk.heard}</p>{round === 3 && <p className="st-truth">At the start, {nameOf(id)} really said: <b>{said?.[3]}</b></p>}</div>}
       {round < 3
         ? talk.order.map((kind, i) => <button key={round + replies[kind]} type="button" onClick={() => reply(i)}><Key>{i + 1}</Key><b>{replies[kind]}</b></button>)
         : <button type="button" onClick={endTalk}><Key>Space</Key><b>Walk on</b></button>}

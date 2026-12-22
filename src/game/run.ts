@@ -1,7 +1,7 @@
 'use client';
 import { getTalk } from '../ai/client';
 import type { Talk } from '../ai/talk';
-import { AFTER, FEED, GATE_LINES, HELLOS, TALKS, endingOf, opening, quiet, strangers } from '../content/story';
+import { AFTER, AFTER_COLD, FEED, GATE_LINES, HELLOS, TALKS, endingOf, opening, quiet, strangers } from '../content/story';
 import { answer, corner, createRun, leave, step } from './sim/step';
 import type { Line } from '../content/story';
 import { crowd, crowdReset, crowdTick, greet } from './crowd';
@@ -85,7 +85,7 @@ function discover(id: string): void {
 }
 
 /** An open talk: three rounds, three things to say in each. The street waits. heard is the last answer. order mixes the replies, so he has to read them. */
-export const talk = { id: null as string | null, lines: TALKS.ram as Talk, live: false, round: 0, you: '', heard: '', order: [0, 1, 2], time: 0 };
+export const talk = { id: null as string | null, lines: TALKS.ram as Talk, live: false, round: 0, you: '', heard: '', kind: 0, cold: 0, order: [0, 1, 2], time: 0 };
 /** What he said in this run: honest, light, short. */
 let said = [0, 0, 0];
 /** What he and each person said to each other in this run. */
@@ -104,7 +104,7 @@ function askTalk(id: string): void {
 }
 function openTalk(id: string): void {
   const made = written.get(id);
-  Object.assign(talk, { id, lines: made ?? TALKS[id], live: !!made, round: 0, you: '', heard: '', order: mix(), time: 0 });
+  Object.assign(talk, { id, lines: made ?? TALKS[id], live: !!made, round: 0, you: '', heard: '', kind: 0, cold: 0, order: mix(), time: 0 });
   view.player.speed = 0;
   keys.clear();
 }
@@ -116,7 +116,7 @@ function happened(now: GameEvent[]): void {
 export function say(pick: number): void {
   if (!talk.id || talk.round >= 3 || talk.time < 0.35) return;
   const kind = talk.order[pick], { replies, answers } = talk.lines.rounds[talk.round];
-  Object.assign(talk, { you: replies[kind], heard: answers[kind], round: talk.round + 1, order: mix(), time: 0 });
+  Object.assign(talk, { you: replies[kind], heard: answers[kind], kind, cold: talk.cold + (kind === 2 ? 1 : 0), round: talk.round + 1, order: mix(), time: 0 });
   said[kind] += 1;
   (spoken[talk.id] ??= []).push({ you: talk.you, heard: talk.heard });
   happened(answer(game, kind));
@@ -161,7 +161,7 @@ function buzz(dt: number, now: GameEvent[]): void {
   for (const e of phone.closed ? [] : now) {
     if (e.type !== 'revealed' && e.type !== 'fled') continue;
     const who = strangers.find((s) => s.id === e.strangerId);
-    if (who) post(who.name, e.type === 'revealed' ? AFTER[who.id] : `I said "${who.lines[3]}" and he walked right around me`);
+    if (who) post(who.name, e.type === 'revealed' ? (talk.cold > 1 && who.id !== 'sita' ? AFTER_COLD : AFTER[who.id]) : `I said "${who.lines[3]}" and he walked right around me`);
   }
 }
 
