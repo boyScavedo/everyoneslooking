@@ -1,10 +1,10 @@
 'use client';
 
-import { game, view, onGameEvent } from '../game/run';
+import { game, replay, view, onGameEvent } from '../game/run';
 
 const MASTER = 0.7;
 const WALK = 2.6;
-const SEE = 9;
+const SEE = 10;
 const WHISPER_GAP = 2.5;
 const FILES = [
   'fog-wind-loop.mp3',
@@ -13,6 +13,7 @@ const FILES = [
   'therapist-door-chime.mp3',
   'ui-click.mp3',
   'reveal-confirm.ogg',
+  'replay-birds.mp3',
   'whisper-1.ogg',
   'whisper-2.ogg',
   'whisper-3.ogg',
@@ -34,6 +35,8 @@ export function startSound(): () => void {
     sfx: GainNode;
     foot: GainNode;
     footSrc: AudioBufferSourceNode | null;
+    birds: GainNode;
+    air: GainNode; // everything the fear makes louder, quiet by daylight
   } | null = null;
   const buffers = new Map<string, AudioBuffer>();
   const near = new Set<number>();
@@ -43,6 +46,7 @@ export function startSound(): () => void {
   let closed = false;
   let lastWhisper = -Infinity;
   let lastPhase = game.phase;
+  let lastClip = 0;
   let goods = 0;
   let nextBeat = 0;
 
@@ -120,7 +124,10 @@ export function startSound(): () => void {
     raf = requestAnimationFrame(frame);
     const p = view.player;
     const ph = game.phase;
-    if (ph === 'street' && (lastPhase === 'title' || lastPhase === 'ended')) {
+    const day = ph === 'replay' || ph === 'results';
+    if (day && out && (ph !== lastPhase || replay.index !== lastClip)) play('ui-click.mp3', 0.4, out.sfx);
+    lastClip = replay.index;
+    if (ph === 'street' && lastPhase !== 'street' && lastPhase !== 'stay' && lastPhase !== 'therapist') {
       goods = 0;
       if (out) play('ui-click.mp3', 0.5, out.sfx);
     }
@@ -128,7 +135,10 @@ export function startSound(): () => void {
     if (!ctx || !out) return;
     const now = ctx.currentTime;
 
-    const footTarget = ph === 'street' ? clamp(p.speed / WALK, 0, 1) * 0.5 : 0;
+    out.birds.gain.setTargetAtTime(day ? 0.5 : 0, now, 0.15);
+    out.air.gain.setTargetAtTime(day ? 0.1 : 1, now, 0.08);
+
+    const footTarget = ph === 'street' || ph === 'replay' ? clamp(p.speed / WALK, 0, 1) * 0.5 : 0;
     out.foot.gain.setTargetAtTime(footTarget, now, 0.05);
     if (out.footSrc) out.footSrc.playbackRate.value = game.player.running ? 1.6 : 1;
 
@@ -146,7 +156,7 @@ export function startSound(): () => void {
       }
     }
 
-    if (game.anxiety < 30) {
+    if (day || game.anxiety < 30) {
       nextBeat = now;
     } else if (now >= nextBeat) {
       const bpm = 60 + ((game.anxiety - 30) / 70) * 80;
@@ -163,15 +173,18 @@ export function startSound(): () => void {
     master.gain.value = muted ? 0 : MASTER;
     master.connect(c.destination);
     const bus = c.createGain();
-    bus.connect(master);
+    const air = c.createGain();
+    bus.connect(air);
+    air.connect(master);
     const sfx = c.createGain();
     sfx.connect(master);
     await Promise.all(FILES.map((f) => load(c, f)));
     if (closed) return;
     loop('fog-wind-loop.mp3', 0.25, bus);
     loop('street-night-traffic.mp3', 0.12, bus);
+    const birds = loop('replay-birds.mp3', 0, sfx);
     const foot = loop('footsteps-stone.mp3', 0, sfx);
-    out = { master, bus, sfx, foot: foot?.g ?? c.createGain(), footSrc: foot?.src ?? null };
+    out = { master, bus, sfx, foot: foot?.g ?? c.createGain(), footSrc: foot?.src ?? null, birds: birds?.g ?? c.createGain(), air };
     raf = requestAnimationFrame(frame);
   };
 

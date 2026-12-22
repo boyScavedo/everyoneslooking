@@ -1,18 +1,21 @@
-import type { BreathCycle, GameEvent, GameInput, GameState, Ghost, Mode, Outcome, Progress, Stranger } from '../../shared/types';
+import { DOOR, GATE_HALF, GATE_X, HALF, pushOut } from './map.ts';
+import type { BreathCycle, GameEvent, GameInput, GameState, Ghost, Mode, Outcome, Progress, Skill, Stranger } from '../../shared/types';
 
 const GHOST_X = [12, 24, 36, 50, 68, 82, 98, 117];
 const GATE = 7;
 const WALK = 2.6;
 const RUN = 5.2;
 const FOLLOW = 2.9;
-const APPROACH = 1.6;
+const APPROACH = 2;
 const DRIFT = 0.3;
 const STOP = 1.4;
 const NEAR = 5;
-const SEE = 9;
+const SEE = 10;
 const FAR = 7;
 const STAY_REACH = 2.2;
 const SPACE = 1.3;
+const BODY = 0.35;
+const WINDOW = 0.35; // seconds around the full ring that count as a good breath
 
 interface Hidden {
   exhausted: boolean; // breath hit 0: no running until 20
@@ -24,10 +27,14 @@ interface Hidden {
   vz: number;
   leave: number; // seconds moving away without a break while staying
   rude: Set<string>; // ids of rude strangers, set by createRun
+  window: number;
+  drain: number; // breath per second while running
+  see: number;
+  skills: Skill[];
 }
 
 // One run at a time: reset by createRun.
-let h: Hidden = { exhausted: false, prevAction: false, close: new Set(), full: 0, started: false, vx: 0, vz: 0, leave: 0, rude: new Set() };
+let h: Hidden = { exhausted: false, prevAction: false, close: new Set(), full: 0, started: false, vx: 0, vz: 0, leave: 0, rude: new Set(), window: WINDOW, drain: 20, see: SEE, skills: [] };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 // Anxiety changes always stay within 0 to 100.
@@ -44,8 +51,10 @@ function mulberry32(a: number): () => number {
   };
 }
 
-export function createRun(opts: { seed: number; mode: Mode; strangers: Stranger[]; progress: Progress }): GameState {
+/** thought is the inner voice he left home with: an index into THOUGHTS in src/content/story.ts. */
+export function createRun(opts: { seed: number; mode: Mode; strangers: Stranger[]; progress: Progress; thought?: number }): GameState {
   const rand = mulberry32(opts.seed);
+  const { progress, thought } = opts;
   h = {
     exhausted: false,
     prevAction: false,
@@ -56,23 +65,34 @@ export function createRun(opts: { seed: number; mode: Mode; strangers: Stranger[
     vz: 0,
     leave: 0,
     rude: new Set(opts.strangers.filter((s) => s.kind === 'rude').map((s) => s.id)),
+    window: WINDOW + (progress.skills.includes('longerBreath') ? 0.15 : 0) + (thought === 1 ? -0.1 : thought === 2 ? 0.15 : 0),
+    drain: thought === 0 ? 14 : 20,
+    see: thought === 1 ? 7.5 : SEE,
+    skills: progress.skills,
   };
-  const ghosts: Ghost[] = GHOST_X.map((x, i): Ghost => ({
-    strangerId: opts.strangers[i].id,
-    x,
-    z: rand() * 5 - 2.5,
-    heading: rand() * Math.PI * 2,
-    size: 1,
-    mode: 'drift',
-    clarity: 0,
-  }));
+  const ghosts: Ghost[] = GHOST_X.map((x, i): Ghost => {
+    const { id } = opts.strangers[i];
+    const ran = progress.fledLastRun.includes(id);
+    // Someone he has met is a smaller ghost, and the first part of the sentence is already true.
+    const known = i !== GATE && !ran && progress.facesMet.includes(id);
+    return {
+      strangerId: id,
+      x,
+      z: i === GATE ? 0 : rand() * 9 - 4.5,
+      heading: rand() * Math.PI * 2,
+      size: ran ? 1.35 : known ? 0.85 : 1,
+      mode: 'drift',
+      clarity: known ? 1 : 0,
+    };
+  });
+  ghosts.forEach((g) => pushOut(g, BODY));
   return {
     phase: 'title',
     mode: opts.mode,
     seed: opts.seed,
     elapsed: 0,
     player: { x: 2, z: 0, heading: 0, running: false },
-    anxiety: 0,
+    anxiety: thought === 0 ? 20 : thought === 2 ? 10 : 0,
     breath: 100,
     ghosts,
     staying: null,
@@ -167,12 +187,15 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
   p.z += h.vz * dt;
   if (!still && moving) p.heading = Math.atan2(mx, mz);
   p.running = running;
-  state.breath = clamp(state.breath + (running ? -20 : 10) * dt, 0, 100);
+  state.breath = clamp(state.breath + (running ? -h.drain : 10) * dt, 0, 100);
   if (state.breath <= 0) h.exhausted = true;
   if (state.breath >= 20) h.exhausted = false;
   const gate = state.ghosts[GATE];
-  p.x = clamp(p.x, 0, gate.mode === 'human' ? 120 : 116);
-  p.z = clamp(p.z, -3.4, 3.4);
+  pushOut(p, BODY);
+  p.z = clamp(p.z, -HALF, HALF);
+  // The college wall has one opening, and Sita stands in it.
+  const open = gate.mode === 'human' && Math.abs(p.z) <= GATE_HALF;
+  p.x = clamp(p.x, 0, open ? 120 : 116);
 
   // Start staying on a rising action press near a ghost. With no ghost in reach, the therapist spot.
   if (!state.staying && rising) {
@@ -186,15 +209,17 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
         bestD = d;
       }
     }
-    if (!best && !state.therapistUsed && Math.abs(p.x - 60) < 1.6 && p.z < -2.2) {
+    if (!best && !state.therapistUsed && Math.abs(p.x - DOOR.x) < 1.8 && p.z < DOOR.z + 2) {
+      const skill = h.skills.includes('longerBreath') ? null : 'longerBreath';
+      if (skill) h.window += 0.15;
       bump(state, -40);
       state.breath = 100;
       state.elapsed += 15;
       state.therapistUsed = true;
-      events.push({ t: state.elapsed, type: 'therapist', skill: null });
+      events.push({ t: state.elapsed, type: 'therapist', skill });
     } else if (best && state.breath >= 30) {
       best.mode = 'stay';
-      state.staying = { strangerId: best.strangerId, cycle: { step: 'in', progress: 0, good: 0 } };
+      state.staying = { strangerId: best.strangerId, cycle: { step: 'in', progress: 0, good: Math.min(2, best.clarity) } };
       state.phase = 'stay';
       h.full = 0;
       h.started = false;
@@ -211,7 +236,7 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
         h.started = true;
         cyc.progress = Math.min(1, cyc.progress + dt / 2);
         if (cyc.progress >= 1) h.full += dt;
-        if (h.full > 0.35) resolve(state, g, cyc, false, events);
+        if (h.full > h.window) resolve(state, g, cyc, false, events);
       } else if (h.started) {
         if (cyc.progress < 0.15) {
           // A tap: no breath, no anxiety.
@@ -219,7 +244,7 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
           h.started = false;
           h.full = 0;
         } else {
-          resolve(state, g, cyc, cyc.progress >= 0.825 && h.full <= 0.35, events);
+          resolve(state, g, cyc, cyc.progress >= 1 - h.window / 2 - 1e-9 && h.full <= h.window, events);
         }
       }
     } else if (g) {
@@ -245,17 +270,19 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
       moveToward(g, p.x, p.z, FOLLOW, dt, STOP);
     } else if (state.staying?.strangerId === g.strangerId) {
       g.mode = 'stay';
-    } else if (d < SEE) {
+    } else if (d < h.see) {
       g.mode = 'approach';
       moveToward(g, p.x, p.z, APPROACH, dt, STOP);
     } else {
       g.mode = 'drift';
+      if (i === GATE) continue; // she waits at the gate
       g.heading += Math.sin(state.elapsed + i) * 0.5 * dt;
       g.x += Math.sin(g.heading) * DRIFT * dt;
       g.z += Math.cos(g.heading) * DRIFT * dt;
     }
+    pushOut(g, BODY);
     g.x = clamp(g.x, 0, 120);
-    g.z = clamp(g.z, -4, 4);
+    g.z = clamp(g.z, -HALF, HALF);
   }
   if (!anyNear) bump(state, -1.5 * dt);
 
@@ -281,9 +308,9 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
       const wa = a.strangerId === faced ? 0 : b.strangerId === faced ? 1 : 0.5;
       const wb = 1 - wa;
       a.x = clamp(a.x - nx * push * wa, 0, 120);
-      a.z = clamp(a.z - nz * push * wa, -4, 4);
+      a.z = clamp(a.z - nz * push * wa, -HALF, HALF);
       b.x = clamp(b.x + nx * push * wb, 0, 120);
-      b.z = clamp(b.z + nz * push * wb, -4, 4);
+      b.z = clamp(b.z + nz * push * wb, -HALF, HALF);
     }
   }
 
@@ -292,7 +319,7 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
   let outcome: Outcome | null = null;
   if (state.anxiety >= 100) outcome = 'home';
   else if (state.elapsed >= 180) outcome = 'late';
-  else if (p.x >= 118 && gate.mode === 'human') outcome = 'class';
+  else if (p.x >= GATE_X && gate.mode === 'human') outcome = 'class';
   if (outcome) {
     state.phase = 'ended';
     state.outcome = outcome;

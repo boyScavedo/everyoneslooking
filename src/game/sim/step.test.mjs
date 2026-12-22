@@ -174,14 +174,14 @@ test('rule 9: reveal drops anxiety 10 for rude, 25 otherwise', () => {
 test('rule 10: therapist spot, once', () => {
   const s = fresh();
   s.player.x = 60;
-  s.player.z = -3;
+  s.player.z = -6;
   s.anxiety = 50;
   s.breath = 50;
   const before = s.elapsed;
   const ev = step(s, mk({ action: true }), DT);
   const t = ev.filter((e) => e.type === 'therapist');
   assert.equal(t.length, 1);
-  assert.equal(t[0].skill, null);
+  assert.equal(t[0].skill, 'longerBreath');
   assert.ok(Math.abs(s.anxiety - 10) < 0.05, 'about 10 after calm regen');
   assert.equal(s.breath, 100);
   assert.ok(Math.abs(s.elapsed - before - 15 - DT) < 1e-9);

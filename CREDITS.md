@@ -6,7 +6,7 @@ Rule: only CC0 or MIT assets. Add each asset to this table in the same pull requ
 | --- | --- | --- | --- | --- |
 | Mini Characters 2.0 (13 people) | Kenney | https://kenney.nl/assets/mini-characters | CC0 | `public/models/people/` |
 | City Kit Commercial 2.1 (buildings, awnings, parasols) | Kenney | https://opengameart.org/content/city-kit-commercial | CC0 | `public/models/buildings/` |
-| Starter Kit City Builder (trees, grass, pavement) | Kenney | https://github.com/KenneyNL/Starter-Kit-City-Builder | CC0 models, MIT repo | `public/models/nature/` |
+| Starter Kit City Builder (trees, grass, pavement, fountain) | Kenney | https://github.com/KenneyNL/Starter-Kit-City-Builder | CC0 models, MIT repo | `public/models/nature/` |
 | Food Kit 2.0 (cups, pot, snacks) | Kenney | https://opengameart.org/content/food-kit | CC0 | `public/models/tea-shop/` |
 | LowPoly Modular Street Pack (street, lights, signs), converted to GLB | Quaternius | https://opengameart.org/content/lowpoly-modular-street-pack | CC0 | `public/models/street/` |
 | LowPoly Public Transport (buses, taxi, bicycle, cone), converted to GLB | Quaternius | https://opengameart.org/content/lowpoly-public-transport | CC0 | `public/models/street/` |
