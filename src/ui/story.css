@@ -30,6 +30,13 @@
 .st-caption { bottom: 104px; font-size: 22px; font-style: italic; text-shadow: 0 1px 10px #05070b, 0 0 3px #05070b; animation: st-pass 3s ease-out both; }
 .st-hint { bottom: 40px; padding: 10px 20px; border-radius: 12px; background: rgba(12, 16, 22, 0.88); font-size: 20px; font-weight: 700; }
 
+.st-talk { position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%); width: 560px; max-width: 92vw; box-sizing: border-box; padding: 16px 20px 8px; border-radius: 18px; background: rgba(12, 16, 22, 0.9); animation: st-in 0.25s ease-out both; }
+.st-talk > small { display: block; margin-bottom: 10px; font-size: 17px; font-weight: 700; color: #ffc46b; }
+.st-talk em { margin-left: 10px; padding: 3px 9px; border-radius: 99px; background: #263040; color: #fff; font-size: 13px; font-weight: 400; }
+.st-talk button { padding: 10px 12px; margin-bottom: 8px; background: #1b2430; }
+.st-said { color: #b9c6d2; font-size: 17px; }
+.st-talk .st-answer { margin: 6px 0 14px; font-size: 25px; line-height: 1.3; font-weight: 700; animation: st-up 0.35s ease-out both; }
+
 .st-ended { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; font-size: 20px; }
 .st-ended h2 { font: 800 56px/1.1 var(--font-baloo), system-ui, sans-serif; }
 

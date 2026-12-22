@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { CAPTIONS, ENDINGS, FINALE, PLACES, THOUGHTS, morning } from '../content/story';
-import { door, game, onGameEvent, progress, replay, restart, strangers } from '../game/run';
+import { door, endTalk, game, onGameEvent, progress, replay, restart, say as reply, strangers, talk } from '../game/run';
 import { DOOR } from '../game/sim/map';
 import type { Place } from '../shared/types';
 import { useLive } from './useLive';
@@ -59,12 +59,31 @@ function hint(): string {
   const p = game.player;
   const c = game.staying?.cycle;
   if (c) return c.step === 'out' ? 'Breathe out' : c.progress < 0.02 ? 'Hold Space to breathe in' : c.progress < 0.8 ? 'Keep holding' : 'Let go at the dashed line';
-  if (game.phase !== 'street') return '';
-  if (game.ghosts.some((g) => g.mode !== 'human' && Math.hypot(g.x - p.x, g.z - p.z) < 2.2)) return game.breath < 30 ? 'Catch your breath first' : 'Press Space to stay and breathe';
+  if (game.phase !== 'street' || talk.id) return '';
+  if (game.ghosts.some((g) => g.mode !== 'human' && Math.hypot(g.x - p.x, g.z - p.z) < 2.2)) return game.breath < 30 ? 'Catch your breath first' : 'Hold Space to stay and talk. Or walk around.';
   if (!game.therapistUsed && Math.abs(p.x - DOOR.x) < 1.8 && p.z < -5.6) return 'Press Space to knock';
   return '';
 }
 const placeAt = (x: number): Place => (x < 40 ? 'lane' : x < 80 ? 'teaShop' : 'college');
+
+/** Three things to say, then the answer. Written for this moment by the AI, or saved. */
+function Talking() {
+  const { id, pick, live } = useLive(() => ({ id: talk.id, pick: talk.pick, live: talk.live }), 60);
+  if (!id) return null;
+  const { replies, answers } = talk.lines;
+  return (
+    <div className="st-talk st-thoughts">
+      <small>{nameOf(id)}{live && <em>written live by AI</em>}</small>
+      {pick < 0
+        ? replies.map((text, i) => <button key={text} type="button" onClick={() => reply(i)}><Key>{i + 1}</Key><b>{text}</b></button>)
+        : <>
+            <p className="st-said">You: {replies[pick]}</p>
+            <p className="st-answer">{answers[pick]}</p>
+            <button type="button" onClick={endTalk}><Key>Space</Key><b>Walk on</b></button>
+          </>}
+    </div>
+  );
+}
 
 /** What he reads while walking: where he is, what to press, one line after something happened. */
 function Walking() {
@@ -84,6 +103,7 @@ function Walking() {
       <div key={live.place} className="st-place"><b>{PLACES[live.place].name}</b><i>{PLACES[live.place].thought}</i></div>
       {caption.text && <p key={caption.id} className="st-caption">{caption.text}</p>}
       {live.hint && <p className="st-hint">{live.hint}</p>}
+      <Talking />
     </>
   );
 }
@@ -128,7 +148,7 @@ function Results() {
         <p className="st-quiet">{replay.quiet}</p>
         {replay.finale
           ? FINALE.map((line) => <p key={line} className="st-finale">{line}</p>)
-          : <p>You know {replay.faces} of {strangers.length} faces on this street now.</p>}
+          : <p>You have talked to {replay.faces} of the {strangers.length} people on this street.</p>}
         <p className="st-next"><Key>Enter</Key> Next morning</p>
         <p className="st-soft"><Key>R</Key> Walk again</p>
       </div>
