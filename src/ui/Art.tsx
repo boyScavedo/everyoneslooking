@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 const INK = '#1d2833', SKIN = '#e3ac82', SHADE = '#c98f66', PINK = '#ff2e7e', SUN = '#ffb93c', LEAF = '#2f8f83', CREAM = '#f3ecdf';
-export type Mood = 'scared' | 'worried' | 'sad' | 'shy' | 'hopeful' | 'happy';
+export type Mood = 'scared' | 'worried' | 'sad' | 'shy' | 'hopeful' | 'happy' | 'proud';
 // brow: how far the inner ends rise. eye: height of the white. look: where the pupils sit.
 const MOODS: Record<Mood, { brow: number; eye: number; look: [number, number]; mouth: string; blush?: boolean; sweat?: boolean }> = {
   scared: { brow: 9, eye: 15, look: [0, 0], mouth: 'M82 128q6 -8 12 0t12 0t12 0', sweat: true },
@@ -10,6 +10,7 @@ const MOODS: Record<Mood, { brow: number; eye: number; look: [number, number]; m
   shy: { brow: 3, eye: 9, look: [-5, 4], mouth: 'M90 127q10 6 19 -1', blush: true },
   hopeful: { brow: 3, eye: 12, look: [3, -3], mouth: 'M86 125q14 11 28 0', blush: true },
   happy: { brow: -1, eye: 0, look: [0, 0], mouth: 'M80 120q20 30 40 0z', blush: true },
+  proud: { brow: -2, eye: 11, look: [0, -1], mouth: 'M82 122q18 20 37 -3', blush: true },
 };
 const Flower = ({ x, y }: { x: number; y: number }) => <g transform={`translate(${x} ${y})`}>{[0, 72, 144, 216, 288].map((a) => <circle key={a} r="4" cy="-5" fill="#ffe3ee" transform={`rotate(${a})`} />)}<circle r="3" fill={SUN} /></g>;
 
@@ -41,7 +42,7 @@ export function Boy({ mood }: { mood: Mood }) {
 function Folk({ x, y, s = 1, tone = '#6f8595', hair = 0, colour, grin }: { x: number; y: number; s?: number; tone?: string; hair?: number; colour?: string; grin?: boolean }) {
   const skin = colour ? ['#c98d62', '#a86f48', '#dba67c'][hair % 3] : tone, dark = colour ? INK : '#3a4d5c';
   return (
-    <g transform={`translate(${x} ${y}) scale(${s})`}>
+    <g data-folk={`${x} ${y} ${s}`} transform={`translate(${x} ${y}) scale(${s})`}>
       {hair === 3 && <path d="M46 150V80q4 -58 54 -58t54 58v70z" fill={dark} />}
       <path d="M4 260q0 -88 62 -100h68q62 12 62 100z" fill={colour ?? '#4b6070'} />
       <path d="M52 84q0 -50 48 -50t48 50v14q-2 56 -48 56t-48 -56z" fill={skin} />
@@ -54,29 +55,52 @@ function Folk({ x, y, s = 1, tone = '#6f8595', hair = 0, colour, grin }: { x: nu
 }
 
 /** The menu picture: a grey crowd whose eyes follow the pointer, and one pink shirt. */
-export function Crowd() {
+export function Crowd({ pride }: { pride: number }) {
   const svg = useRef<SVGSVGElement>(null);
   useEffect(() => {
-    const eyes = [...(svg.current?.querySelectorAll<SVGGElement>('[data-eye]') ?? [])];
-    const look = (px: number, py: number) => eyes.forEach((eye) => {
-      const b = eye.parentElement?.getBoundingClientRect();
-      if (!b) return;
-      const dx = px - b.x - b.width / 2, dy = py - b.y - b.height / 2, d = Math.hypot(dx, dy) || 1;
-      eye.style.transform = `translate(${(dx / d) * 7}px, ${(dy / d) * 7}px)`;
+    const el = svg.current;
+    if (!el) return;
+    // Measured once in drawing units, so a moving pointer never makes the browser lay the page out again.
+    const eyes = [...el.querySelectorAll<SVGGElement>('[data-eye]')].map((g) => {
+      const c = g.firstElementChild as SVGCircleElement, body = g.closest<SVGGElement>('[data-folk]')!;
+      const [ox, oy, s] = body.dataset.folk!.split(' ').map(Number);
+      return { g, x: ox + s * Number(c.getAttribute('cx')), y: oy + s * Number(c.getAttribute('cy')), px: 0, py: 0 };
     });
-    look(innerWidth * 0.7, innerHeight * 0.8);
-    const move = (e: PointerEvent) => look(e.clientX, e.clientY);
+    const at = { x: 1180, y: 720 };
+    let raf = 0, last = 0;
+    const frame = (now: number) => {
+      const k = 1 - Math.exp(-22 * Math.min(0.05, (now - last) / 1000 || 0.016));
+      last = now;
+      let far = 0;
+      for (const e of eyes) {
+        const dx = at.x - e.x, dy = at.y - e.y, d = Math.hypot(dx, dy) || 1, r = 8 * Math.min(1, d / 60);
+        const mx = (dx / d) * r - e.px, my = (dy / d) * r - e.py;
+        e.px += mx * k; e.py += my * k;
+        far = Math.max(far, Math.abs(mx), Math.abs(my));
+        e.g.setAttribute('transform', `translate(${e.px.toFixed(2)} ${e.py.toFixed(2)})`);
+      }
+      raf = far > 0.05 ? requestAnimationFrame(frame) : 0;
+    };
+    const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+    const move = (e: PointerEvent) => {
+      // The same fit as preserveAspectRatio "xMaxYMax slice", from the window size.
+      const s = Math.max(innerWidth / 1600, innerHeight / 900);
+      at.x = 1600 - (innerWidth - e.clientX) / s;
+      at.y = 900 - (innerHeight - e.clientY) / s;
+      wake();
+    };
+    wake();
     addEventListener('pointermove', move);
-    return () => removeEventListener('pointermove', move);
+    return () => { removeEventListener('pointermove', move); cancelAnimationFrame(raf); };
   }, []);
   return (
     <svg ref={svg} className="art-crowd" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
       <rect width="1600" height="900" fill="#ffd98a" />
       <path d="M0 640L260 470L470 580L760 380L1010 560L1260 400L1600 600V900H0z" fill="#fbc96a" />
       {([[850, 300, 1.5, 2, 1], [1090, 250, 1.6, 0, 1], [1330, 290, 1.6, 3, 1], [720, 520, 1.75, 1, 0], [1300, 510, 1.85, 2, 0]] as const).map(([x, y, s, hair, back], i) => (
-        <g key={i} className="art-rise" style={{ animationDelay: i * 0.07 + 's' }}><Folk x={x} y={y} s={s} hair={hair} tone={back ? '#8399a8' : '#6f8595'} /></g>
+        <g key={i} className="art-rise" style={{ animationDelay: i * 0.07 + 's' }}><Folk x={x} y={y} s={s} hair={hair} tone={back ? '#8399a8' : '#6f8595'} colour={i < Math.round(pride * 5) ? [LEAF, '#3a78b5', '#7a4fa3', '#d9682b', '#2d6a8f'][i] : undefined} grin={i < Math.round(pride * 5)} /></g>
       ))}
-      <g className="art-rise" style={{ animationDelay: '0.45s' }}><g transform="translate(1010 540) scale(1.7)"><Boy mood="worried" /></g></g>
+      <g className="art-rise" style={{ animationDelay: '0.45s' }}><g transform="translate(1010 540) scale(1.7)"><Boy mood={pride >= 0.7 ? 'proud' : pride >= 0.35 ? 'hopeful' : 'worried'} /></g></g>
     </svg>
   );
 }
@@ -104,3 +128,37 @@ const PICTURES: Record<string, ReactNode> = {
 };
 export const Picture = ({ id }: { id: string }) => <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{PICTURES[id]}</svg>;
 export const Portrait = ({ mood }: { mood: Mood }) => <svg className="art-boy" viewBox="0 0 200 220" aria-hidden="true"><Boy mood={mood} /></svg>;
+
+// left and top in percent, width in pixels. They leave the meter and the phone free.
+const EYES = [[3, 40, 120], [91, 30, 130], [22, 30, 90], [10, 68, 140], [79, 18, 100], [2, 86, 120], [90, 10, 100], [28, 3, 120], [26, 86, 130], [15, 52, 80], [82, 40, 90], [74, 34, 70]];
+/** Eyes that open around the edge of the screen and stare at him. More of them the worse it gets. With pride they smile. */
+export function Eyes({ level, proud = false }: { level: number; proud?: boolean }) {
+  return (
+    <div className="art-eyes" aria-hidden="true">
+      {EYES.map(([x, y, w], i) => {
+        const a = Math.atan2(50 - y, 50 - x), open = level > (i + 0.5) / EYES.length;
+        return (
+          <svg key={i} viewBox="0 0 120 60" style={{ left: x + '%', top: y + '%', width: w, transform: `rotate(${(i % 3 - 1) * 9}deg) scaleY(${open ? 1 : 0})` }}>
+            {[30, 90].map((cx) => proud
+              ? <path key={cx} d={`M${cx - 20} 40q20 -34 40 0`} fill="none" stroke={SUN} strokeWidth="9" strokeLinecap="round" />
+              : <g key={cx}><path d={`M${cx - 27} 32q27 -38 54 0q-27 32 -54 0z`} fill="#fff" stroke={INK} strokeWidth="4" /><circle className="art-stare" cx={cx + Math.cos(a) * 11} cy={31 + Math.sin(a) * 6} r="8" fill={INK} /></g>)}
+          </svg>
+        );
+      })}
+    </div>
+  );
+}
+/** What stands behind him on the intro page, another one every day. */
+export function Morningscape({ day }: { day: number }) {
+  const k = (day - 1) % 5;
+  return (
+    <svg className="art-scape" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <rect width="1600" height="900" fill={['#ffd98a', '#a9cbd6', '#ffc3b0', '#cbe0b4', '#f0d2ec'][k]} />
+      {k === 0 && <path d="M700 900L980 560L1180 700L1420 430L1600 600V900z" fill="#fbc96a" />}
+      {k === 1 && <g stroke="#eaf5f8" strokeWidth="7" strokeLinecap="round" className="art-rain">{Array.from({ length: 34 }, (_, i) => <path key={i} d={`M${(i * 271) % 1600} ${(i * 173) % 860 - 60}l-16 58`} />)}</g>}
+      {k === 2 && <circle cx="1230" cy="470" r="390" fill="#ffe0c2" />}
+      {k === 3 && <g fill="#a5c98c"><circle cx="840" cy="720" r="200" /><circle cx="1560" cy="640" r="260" /><path d="M640 900q500 -150 960 0z" /></g>}
+      {k === 4 && <path d="M760 900V560l110 -90l110 90v-150h170v110l130 -100l130 100v-190h190v570z" fill="#dfb4da" />}
+    </svg>
+  );
+}

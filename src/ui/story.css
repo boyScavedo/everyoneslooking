@@ -7,7 +7,6 @@
 .st button { font: inherit; color: inherit; }
 .st-menu { position: absolute; inset: 0; padding: calc(var(--vh) * 9) calc(var(--vw) * 6); background: #ffd98a; color: #1d2833; }
 .art-crowd { position: absolute; inset: 0; width: 100%; height: 100%; }
-.art-crowd [data-eye] { transition: transform 0.18s ease-out; }
 .art-rise { animation: art-rise 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
 .art-blink { transform-box: fill-box; transform-origin: center; animation: art-blink 4.2s linear infinite; }
 @keyframes art-rise { from { transform: translateY(420px); } }
@@ -44,6 +43,9 @@
 .st-book .st-has { color: #22303c; }
 .st-book .st-has b { color: #c4135a; }
 .st-intro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 34px; padding: 0 calc(var(--vw) * 46) 0 calc(var(--vw) * 7); background: #ffd98a; color: #1d2833; }
+.st-intro > p, .st-intro > button { position: relative; }
+.st-intro > small { position: relative; margin-bottom: -22px; font: 800 24px/1 var(--font-baloo), system-ui, sans-serif; color: #c4135a; }
+.art-scape { position: absolute; inset: 0; width: 100%; height: 100%; }
 .st-face { position: absolute; right: calc(var(--vw) * 4); bottom: 0; width: calc(var(--vw) * 40); animation: st-up 0.5s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
 .art-boy { display: block; width: 100%; max-height: calc(var(--vh) * 92); }
 .st-intro p { font: 600 clamp(30px, calc(var(--vw) * 3.9), 54px)/1.12 var(--font-baloo), system-ui, sans-serif; text-wrap: balance; animation: st-up 0.6s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
@@ -115,3 +117,24 @@
 .st-talk small s { width: 13px; height: 13px; border-radius: 50%; background: #e2d8c4; }
 .st-talk small .st-on { background: #ff2e7e; }
 @media (prefers-reduced-motion: reduce) { .art-sweat, .art-blink, .art-rise { animation: none; } }
+
+.art-eyes { position: absolute; inset: 0; }
+.art-eyes svg { position: absolute; transition: transform 0.28s cubic-bezier(0.3, 1.5, 0.5, 1); filter: drop-shadow(0 4px 10px rgba(5, 7, 11, 0.6)); }
+.art-stare { animation: art-stare 3.1s steps(1) infinite; }
+@keyframes art-stare { 0%, 62%, 100% { transform: none; } 66% { transform: translate(3px, 1px); } 70% { transform: translate(-2px, -1px); } }
+.art-rain { animation: art-rain 0.9s linear infinite alternate; }
+@keyframes art-rain { to { transform: translate(-10px, 38px); } }
+.st-beat { animation: st-beat 1s ease-in-out infinite; }
+@keyframes st-beat { 0%, 45%, 100% { transform: scale(1); } 12% { transform: scale(0.9); } 24% { transform: scale(0.97); } 32% { transform: scale(0.91); } }
+.st-vignette { inset: -8% !important; }
+.st-title { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font: 800 88px/1 var(--font-baloo), system-ui, sans-serif; letter-spacing: -0.02em; animation: st-title 3.4s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.st-fear { color: #fff; text-shadow: 0 4px 0 #1d2833, 0 0 30px #05070b; }
+.st-doubt { color: #fff3d0; text-shadow: 0 4px 0 #4b6070; }
+.st-pride { color: #ffd98a; text-shadow: 0 5px 0 #c4135a, 0 0 34px rgba(255, 46, 126, 0.6); }
+.st-glow { position: absolute; inset: 0; animation: st-pass 4s ease-out both; }
+@keyframes st-title { 0% { opacity: 0; transform: scale(1.35); } 12%, 72% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .st-beat, .art-stare, .art-rain { animation: none; } .st-title { animation-name: st-pass; } }
+
+.st-talk .st-heard { margin: 2px 0 12px; font-size: 34px; font-weight: 800; }
+.st-truth { margin: -4px 0 14px !important; font-size: 17px; }
+.st-truth b { color: #c4135a; }

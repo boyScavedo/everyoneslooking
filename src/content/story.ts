@@ -122,6 +122,30 @@ export function quiet(o: { outcome: Outcome; met: string[]; back: string | undef
   return { lane: 'You got out of the house and into the park.', teaShop: 'You got as far as the tea yard.', college: 'You could see the college gate from where you stopped.' }[o.place];
 }
 
+type Mood = 'scared' | 'worried' | 'sad' | 'shy' | 'hopeful' | 'happy' | 'proud';
+export interface Line { text: string; mood: Mood }
+const INTRO_MOODS: Mood[] = ['sad', 'scared', 'worried', 'hopeful'];
+const WAKING: Line[] = [
+  { text: 'It is raining. The pink shirt is still a bit wet. You put it on.', mood: 'sad' },
+  { text: 'You sleep through two alarms and wake up for the third.', mood: 'worried' },
+  { text: 'Your aunt says the shirt looks good. Your aunt says that about everything.', mood: 'shy' },
+  { text: 'You practise "good morning" in the mirror. The fourth one sounds almost normal.', mood: 'hopeful' },
+  { text: 'You are ready ten minutes early, so there are ten minutes left to worry in.', mood: 'worried' },
+];
+/** What he reads before he leaves. The first morning tells the story, every later one looks back at yesterday. pride is 0 to 1. */
+export function opening(o: { day: number; arrivals: number; last: Outcome | null; met: string[]; pride: number }): Line[] {
+  if (!o.last) return INTRO.map((text, i) => ({ text, mood: INTRO_MOODS[i] }));
+  const back: Line = o.last === 'class'
+    ? { text: o.met.length ? `Yesterday you got all the way to class. ${o.met[o.met.length - 1]} knows your name now.` : 'Yesterday you got all the way to class.', mood: 'happy' }
+    : o.last === 'late' ? { text: 'Yesterday you stood outside the classroom door and listened. That was further than the day before.', mood: 'sad' }
+    : { text: 'Yesterday you turned around. The street does not remember it. Only you do.', mood: 'sad' };
+  const look: Line = o.arrivals === 2 ? { text: 'Today you show your project. Everyone will be looking. That is sort of the point.', mood: 'scared' }
+    : o.pride >= 0.7 ? { text: "Everyone's looking! Of course they are. Look at this shirt.", mood: 'proud' }
+    : o.pride >= 0.35 ? { text: "Everyone's looking? You tried to count them yesterday. It was two people and a dog.", mood: 'hopeful' }
+    : { text: "Everyone's looking. You can feel it before you even open the door.", mood: 'scared' };
+  return [WAKING[(o.day - 2) % WAKING.length], back, look];
+}
+
 export const INTRO = [
   'You went to college once. You sat at the back, said nothing and left early.',
   'That was two weeks ago. Every morning since, you have put your shoes on and taken them off again.',
@@ -161,7 +185,7 @@ export const SECRETS: Found[] = [
 /** What people in the background say when he says hi. */
 export const HELLOS = ['Oh! Hi.', 'Hey. Nice shirt.', 'Morning! Cold, no?', 'Hm? Oh, hello.', 'Hi! Do I know you? No? Hi anyway.', 'Is it ten already?', 'Hey, you dropped nothing. Just saying hi back.', 'Hello hello.', 'Sorry, I was miles away. Hi.', 'The tea is good today, go get one.'] as const;
 
-export const FINALE = ['You turn the laptop around and show them this game.', 'Sita points at the pink shirt on the screen. "Is that you?"'];
+export const FINALE = ['You turn the laptop around and show them this game.', 'Sita points at the pink shirt on the screen. "Is that you?"', "Everyone's looking. You wave."];
 
 /** The class group on his phone. Most of it has nothing to do with him. x is how far he has walked when it arrives. */
 export interface PhoneNote { last?: boolean; x: number; from: string; text: string; options?: [string, string, string]; answers?: [string, string, string] }
