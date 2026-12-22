@@ -1,13 +1,13 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
-import { CAPTIONS, ENDINGS, ENDING_LIST, FINALE, INTRO, PLACES, SECRETS, THOUGHTS, morning, type Found } from '../content/story';
-import { begin, door, endTalk, forget, found, game, nextIntro, nextMorning, onGameEvent, progress, replay, restart, say as reply, strangers, talk, toMenu } from '../game/run';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CAPTIONS, ENDINGS, ENDING_LIST, FINALE, PLACES, SECRETS, THOUGHTS, morning, type Found } from '../content/story';
+import { begin, door, endTalk, forget, found, game, nextIntro, nextMorning, onGameEvent, pride, progress, replay, restart, say as reply, strangers, talk, toMenu } from '../game/run';
 import { crowd } from '../game/crowd';
 import { DOOR } from '../game/sim/map';
 import { corner } from '../game/sim/step';
 import { Chat } from './Phone';
 import { music, toggleMusic } from './sound';
-import { Crowd, Picture, Portrait, type Mood } from './Art';
+import { Crowd, Eyes, Morningscape, Picture, Portrait, type Mood } from './Art';
 import { change, settings } from './settings';
 import type { Place } from '../shared/types';
 import { useLive } from './useLive';
@@ -19,12 +19,13 @@ const Key = ({ children }: { children: ReactNode }) => <kbd className="st-key">{
 /** The menu: play, what he has found, settings. */
 function Menu() {
   const page = useLive(() => door.page, 60);
+  const proud = pride();
   if (page === 'book') return <Book />;
   if (page === 'settings') return <Settings />;
   return (
     <section className="st-menu">
-      <Crowd />
-      <h1>Everyone&apos;s<br />Looking</h1>
+      <Crowd pride={proud} />
+      <h1>Everyone&apos;s<br />Looking{proud >= 0.7 ? '!' : proud >= 0.35 ? '?' : ''}</h1>
       <nav>
         <button type="button" className="st-play" onClick={(e) => { e.currentTarget.blur(); begin(); }}>{progress.last ? `Day ${progress.day}` : 'Play'}</button>
         <button type="button" onClick={() => { door.page = 'book'; }}>Endings <small>{found.length} of {ENDING_LIST.length + SECRETS.length}</small></button>
@@ -68,15 +69,17 @@ function Settings() {
   );
 }
 
-const FACES: Mood[] = ['sad', 'scared', 'worried', 'hopeful'];
 const THINKS: Mood[] = ['worried', 'shy', 'hopeful'];
 function Intro() {
-  const at = useLive(() => door.intro, 40);
+  const at = useLive(() => door.intro, 40), line = door.lines[at];
+  if (!line) return null;
   return (
     <section className="st-intro">
-      <div key={'face' + at} className="st-face"><Portrait mood={FACES[at] ?? 'worried'} /></div>
-      <p key={at}>{INTRO[at]}</p>
-      <button type="button" onClick={(e) => { e.currentTarget.blur(); nextIntro(); }}><Key>Space</Key>{at === INTRO.length - 1 ? 'Pick up the phone' : 'Go on'}</button>
+      <Morningscape day={progress.day} />
+      <div key={'face' + at} className="st-face"><Portrait mood={line.mood} /></div>
+      {progress.last && <small>Day {progress.day}</small>}
+      <p key={at}>{line.text}</p>
+      <button type="button" onClick={(e) => { e.currentTarget.blur(); nextIntro(); }}><Key>Space</Key>{at === door.lines.length - 1 ? 'Pick up the phone' : 'Go on'}</button>
     </section>
   );
 }
@@ -121,11 +124,12 @@ const placeAt = (x: number): Place => (x < 40 ? 'lane' : x < 80 ? 'teaShop' : 'c
 function Talking() {
   const { id, round, live } = useLive(() => ({ id: talk.id, round: talk.round, live: talk.live }), 40);
   if (!id) return null;
-  const { replies } = talk.lines.rounds[Math.min(round, 2)];
+  const { replies } = talk.lines.rounds[Math.min(round, 2)], said = strangers.find((s) => s.id === id)?.lines;
   return (
     <div className="st-talk st-thoughts">
       <small>{nameOf(id)}{live && <em>written live by AI</em>}<i aria-label={`${round} of 3`}>{[0, 1, 2].map((n) => <s key={n} className={n < round ? 'st-on' : undefined} />)}</i></small>
-      {round > 0 && <div key={round}><p className="st-said">You: {talk.you}</p><p className="st-answer">{talk.heard}</p></div>}
+      {round === 0 && <p className="st-answer st-heard">{said?.[0]}</p>}
+      {round > 0 && <div key={round}><p className="st-said">You: {talk.you}</p><p className="st-answer">{talk.heard}</p>{round === 3 && <p className="st-truth">At the start, {nameOf(id)} really said: <b>{said?.[3]}</b></p>}</div>}
       {round < 3
         ? talk.order.map((kind, i) => <button key={round + replies[kind]} type="button" onClick={() => reply(i)}><Key>{i + 1}</Key><b>{replies[kind]}</b></button>)
         : <button type="button" onClick={endTalk}><Key>Space</Key><b>Walk on</b></button>}
@@ -135,7 +139,7 @@ function Talking() {
 
 /** What he reads while walking: where he is, what to press, one line after something happened. */
 function Walking() {
-  const live = useLive(() => ({ hint: hint(), place: placeAt(game.player.x), fear: Math.round(Math.max(0, game.anxiety - 45) / 5.5) / 10, tense: game.anxiety >= 70, talking: talk.id !== null, hello: crowd.time > 0 ? crowd.text : '' }), 60);
+  const live = useLive(() => ({ hint: hint(), place: placeAt(game.player.x), fear: Math.round(Math.max(0, game.anxiety - 30) / 7) / 10, tense: game.anxiety >= 70, talking: talk.id !== null, known: game.ghosts.filter((g) => g.mode === 'human').length, hello: crowd.time > 0 ? crowd.text : '' }), 60);
   const [caption, setCaption] = useState({ text: '', id: 0 });
   const say = (text: string) => setCaption((c) => ({ text, id: c.id + 1 }));
   useEffect(() => onGameEvent((e) => {
@@ -144,10 +148,21 @@ function Walking() {
     else if (e.type === 'revealed') say(strangers.find((s) => s.id === e.strangerId)?.kind === 'rude' ? CAPTIONS.revealedRude : CAPTIONS.revealed);
     else if (e.type === 'therapist') say(e.skill ? CAPTIONS.therapist + ' ' + CAPTIONS.skill : CAPTIONS.therapist);
   }), []);
+  // The title, said three ways: a fear, a question, something he is proud of.
+  const [title, setTitle] = useState({ text: '', kind: '' });
+  const seen = useRef('');
+  const call = (kind: string, text: string) => { if (!seen.current.includes(kind)) { seen.current += kind; setTitle({ kind, text }); } };
+  useEffect(() => { if (live.fear >= 0.3 && !live.talking) call('fear', "Everyone's looking."); }, [live.fear, live.talking]);
+  useEffect(() => {
+    if (live.talking || !live.known) return;
+    if (live.known >= 5) call('pride', "Everyone's looking!"); else if (live.known >= 3) call('doubt', "Everyone's looking?");
+  }, [live.known, live.talking]);
   useEffect(() => { if (live.tense) say(CAPTIONS.tense); }, [live.tense]);
   return (
     <>
-      <div className="st-vignette" style={{ opacity: live.fear * 0.8 }} />
+      <div className={'st-vignette' + (live.fear > 0.3 ? ' st-beat' : '')} style={{ opacity: live.fear * 0.9 }} />
+      {title.kind === 'pride' ? <div key="proud" className="st-glow"><Eyes level={1} proud /></div> : <Eyes level={live.talking ? 0 : live.fear} />}
+      {title.text && !live.talking && <p key={title.kind} className={'st-title st-' + title.kind}>{title.text}</p>}
       <div key={live.place} className="st-place"><b>{PLACES[live.place].name}</b><i>{PLACES[live.place].thought}</i></div>
       {live.hello && !live.talking && <p className="st-hello">{live.hello}</p>}
       {caption.text && !live.talking && !live.hello && <p key={caption.id} className="st-caption">{caption.text}</p>}

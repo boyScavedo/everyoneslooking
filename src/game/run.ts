@@ -1,8 +1,9 @@
 'use client';
 import { getTalk } from '../ai/client';
 import type { Talk } from '../ai/talk';
-import { AFTER, FEED, GATE_LINES, HELLOS, INTRO, TALKS, endingOf, quiet, strangers } from '../content/story';
+import { AFTER, FEED, GATE_LINES, HELLOS, TALKS, endingOf, opening, quiet, strangers } from '../content/story';
 import { answer, corner, createRun, leave, step } from './sim/step';
+import type { Line } from '../content/story';
 import { crowd, crowdReset, crowdTick, greet } from './crowd';
 import { CLIP, pickMoments, writeChat } from './replay/replay';
 import type { ChatMessage, GameEvent, GameInput, GameState, Outcome, Progress, ReplayFrame, ReplayMoment } from '../shared/types';
@@ -49,17 +50,24 @@ let sinceFrame = 0;
 let endT = 0; // seconds since the run ended
 const END_HOLD = 3;
 /** The morning at his door: open while he picks a thought. thought is the last pick. */
-export const door = { open: false, thought: 2, intro: -1, page: '' as '' | 'book' | 'settings' };
+export const door = { open: false, thought: 2, intro: -1, lines: [] as Line[], page: '' as '' | 'book' | 'settings' };
 /** Play on the menu. The first morning starts with the introduction. */
 export function begin(): void {
   door.page = '';
-  if (progress.last) door.open = true; else door.intro = 0;
+  const { day, last, classArrivals: arrivals, facesMet } = progress;
+  door.lines = opening({ day, last, arrivals, met: facesMet.map((id) => strangers.find((s) => s.id === id)?.name ?? 'Somebody'), pride: pride() });
+  door.intro = 0;
+}
+/** How far "everyone's looking" has turned from a fear into something he likes, 0 to 1. Grows with everybody he knows and every arrival. */
+export function pride(): number {
+  const known = new Set([...progress.facesMet, ...game.ghosts.filter((g) => game.phase !== 'replay' && game.phase !== 'results' && g.mode === 'human').map((g) => g.strangerId)]);
+  return Math.min(1, (known.size + progress.classArrivals * 2) / 10);
 }
 export function nextIntro(): void {
-  if (++door.intro >= INTRO.length) { door.intro = -1; door.open = true; }
+  if (++door.intro >= door.lines.length) { door.intro = -1; door.open = true; }
 }
 export function toMenu(): void { newDay(); door.open = false; }
-export function nextMorning(): void { newDay(); door.open = true; }
+export function nextMorning(): void { newDay(); begin(); }
 
 /** Endings and secrets he has found, kept between visits. */
 export const found: string[] = [];

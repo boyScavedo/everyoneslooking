@@ -1,5 +1,5 @@
 'use client';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
@@ -9,6 +9,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { fx, game, progress, replay, talk, tick, view } from '../game/run';
 import { LiveWorldHud } from '../ui/LiveHud';
+import { useLive } from '../ui/useLive';
 import { hero, warmth } from './cold';
 import { COLOURS } from './look';
 import Town from './Town';
@@ -86,12 +87,13 @@ function Rig({ level }: { level: number }) {
     const pair = staying && gi >= 0;
     const gx = pair ? view.ghosts[gi].x : view.player.x, gz = pair ? view.ghosts[gi].z : view.player.z;
     const mx = (view.player.x + gx) / 2, mz = (view.player.z + gz) / 2;
-    s.want.set(mx + s.leadX, 1.2, mz * 0.9 + s.leadZ);
+    s.want.set(mx + s.leadX, pair ? 0.1 : 1.2, // in a talk both stand above the talk box
+      mz * 0.9 + s.leadZ);
     if (Math.abs(s.at.x - s.want.x) > 20) s.at.copy(s.want); // a new day, not a camera ride
     s.at.lerp(s.want, k);
     s.title += ((game.phase === 'title' ? 1 : 0) - s.title) * (1 - Math.exp(-2 * dt));
     let dist = 12 - 6.5 * fear;
-    if (staying) dist = Math.min(dist, 6.5);
+    if (staying) dist = 8.5;
     dist -= 1.5 * s.title + 0.8 * fx.kick;
     if (ended) dist = 13;
     s.dist += (dist - s.dist) * (1 - Math.exp(-4 * dt));
@@ -132,14 +134,23 @@ function Rig({ level }: { level: number }) {
   }, 1);
   return <><primitive object={moon} /><primitive object={sky} /></>;
 }
+/** Tells the scene that every model has loaded and had two seconds to compile its shaders. */
+function Warm({ done }: { done: () => void }) {
+  useEffect(() => { const id = setTimeout(done, 2000); return () => clearTimeout(id); }, [done]);
+  return null;
+}
 export default function GameScene() {
   const [level, setLevel] = useState(0);
+  const [warm, setWarm] = useState(false);
+  const done = useCallback(() => setWarm(true), []);
+  // The menu, the morning and the results cover the street, so it rests behind them.
+  const covered = useLive(() => game.phase === 'title' || game.phase === 'results', 30);
   return (
-    <Canvas flat shadows="percentage" dpr={level ? 1 : [1, 1.5]} camera={{ position: [2, 7, 10.5], fov: 40, far: 160 }}>
+    <Canvas flat frameloop={covered && warm ? 'never' : 'always'} shadows="percentage" dpr={level ? 1 : [1, 1.5]} camera={{ position: [2, 7, 10.5], fov: 40, far: 160 }}>
       <Clock />
       <PerformanceMonitor onDecline={() => setLevel((l) => Math.min(2, l + 1))} />
       <color attach="background" args={[COLOURS.fog]} /><fog attach="fog" args={[COLOURS.fog, 11, 48]} />
-      <Suspense fallback={null}><Town /><People /><Extras /><Effects /></Suspense><LiveWorldHud /><Rig level={level} />
+      <Suspense fallback={null}><Town /><People /><Extras /><Effects /><Warm done={done} /></Suspense><LiveWorldHud /><Rig level={level} />
     </Canvas>
   );
 }

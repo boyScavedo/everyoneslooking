@@ -1,5 +1,14 @@
 import { Html } from '@react-three/drei';
+import { Vector3, type Camera, type Object3D } from 'three';
 import type { HudState } from './hudState';
+
+const spot = new Vector3();
+/** Above the speaker, but never cut off by the edge of the window. */
+function inside(el: Object3D, camera: Camera, size: { width: number; height: number }): [number, number] {
+  spot.setFromMatrixPosition(el.matrixWorld).project(camera);
+  const x = (spot.x + 1) * size.width / 2, y = (1 - spot.y) * size.height / 2, edge = size.width * 0.19;
+  return [Math.min(size.width - edge, Math.max(edge, x)), Math.max(size.height * 0.1, y)];
+}
 
 /** Shown while he is short of breath from running. */
 function BreathRing({ view }: { view: HudState }) {
@@ -22,7 +31,7 @@ export function WorldHud({ view }: { view: HudState }) {
         <BreathRing view={view} />
       </Html>
       {speaker && (
-        <Html position={[speaker.x, 3.1, speaker.z]} center style={{ pointerEvents: 'none' }} zIndexRange={[20, 11]}>
+        <Html position={[speaker.x, 3.1, speaker.z]} calculatePosition={inside} center style={{ pointerEvents: 'none' }} zIndexRange={[20, 11]}>
           <div
             style={{
               zoom: 'var(--ui, 1)', width: 'max-content', maxWidth: 420, padding: '10px 18px', borderRadius: 14, textAlign: 'center',

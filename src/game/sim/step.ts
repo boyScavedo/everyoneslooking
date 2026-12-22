@@ -282,7 +282,7 @@ export function step(state: GameState, input: GameInput, dt: number): GameEvent[
     bump(state, -ease);
   } else if (p.x > 6) {
     // The closer to class, the harder each step gets. Standing still on the street does not help, only a quiet corner does.
-    if (moving && !state.staying) bump(state, (0.6 + 3.4 * (p.x / GATE_X)) * dt);
+    if (moving && !state.staying) bump(state, (0.6 + 3.4 * (p.x / GATE_X)) * (1 - 0.1 * state.ghosts.filter((g) => g.mode === 'human').length) * dt); // everybody who knows him makes the street easier
   } else if (!anyNear) bump(state, -1.5 * dt);
 
   // Outcomes.
