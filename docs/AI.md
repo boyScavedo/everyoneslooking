@@ -1,0 +1,119 @@
+# AI
+
+This file describes the AI part of the game. Role 3 (AI, story and submission lead) owns it. The types are in [CONTRACT.md](CONTRACT.md).
+
+## Rules
+
+- Two AI calls per story run, and one per daily run. There is never a call during play.
+- No free text from the player ever reaches the model. Requests contain only known ids, enums and bounded numbers. The endpoint cannot be used as a free chatbot.
+- Every request and response is checked with zod.
+- Each request has a 6 second limit. If the model is slow, the game answers with saved lines.
+- The key is only in a local env file and in Vercel settings. It is never in the repo, never with `NEXT_PUBLIC_`, and never in a chat with an agent.
+- Without a key the game runs fully on saved lines.
+
+## Route: POST /api/strangers
+
+Request: `StrangersRequest`
+
+- `day`: number, 1 to 99.
+- `strangerIds`: string array of 8 known ids.
+- `fledIds`: string array of known ids.
+
+Response: `{ strangers: Stranger[] }`
+
+The model writes only the 4 lines for each stranger. The `id`, `name`, `place`, `modelId` and `kind` always come from `src/content`.
+
+Example request (ids are placeholders):
+
+```json
+{
+  "day": 3,
+  "strangerIds": ["example-01", "example-02", "example-03", "example-04", "example-05", "example-06", "example-07", "example-08"],
+  "fledIds": ["example-02"]
+}
+```
+
+Example response (the lines are placeholders):
+
+```json
+{
+  "strangers": [
+    {
+      "id": "example-01",
+      "name": "Example name",
+      "place": "lane",
+      "modelId": "example-model",
+      "kind": "kind",
+      "lines": ["EVERYONE SEES THAT SHIRT", "everyone sees that shirt", "I see that shirt", "Hey, nice shirt."]
+    }
+  ]
+}
+```
+
+## Route: POST /api/chat
+
+Request: `ChatRequest`
+
+- `outcome`: `class`, `home` or `late`.
+- `moments`: up to 6 items. Each item has `type` (`fled`, `revealed` or `therapist`), `strangerId` (string or null), and `second` (number).
+
+Response: `{ messages: ChatMessage[] }` with 4 to 6 messages.
+
+Example request (ids are placeholders):
+
+```json
+{
+  "outcome": "home",
+  "moments": [
+    { "type": "fled", "strangerId": "example-02", "second": 41 },
+    { "type": "therapist", "strangerId": null, "second": 88 }
+  ]
+}
+```
+
+Example response (the text is a placeholder):
+
+```json
+{
+  "messages": [
+    { "from": "Witness A", "text": "example message one" },
+    { "from": "Witness B", "text": "example message two" },
+    { "from": "Witness C", "text": "example message three" },
+    { "from": "Witness D", "text": "example message four" }
+  ]
+}
+```
+
+## Errors and fallback
+
+| Case | Answer |
+|---|---|
+| Bad request | HTTP 400 |
+| Model error, bad answer, or more than 6 s | Saved lines, HTTP 200, header `x-source: saved` |
+| No key | Saved lines |
+
+## Line rules
+
+- At most 60 characters per line.
+- The 4 lines must read as one sentence that turns true step by step. For example: "EVERYONE SEES THAT SHIRT", "everyone sees that shirt", "I see that shirt", "Hey, nice shirt."
+- No slurs, no threats, and nothing about body, religion, caste, gender or self-harm.
+- Rude strangers stay mild.
+
+## Provider
+
+- Any OpenAI-compatible chat endpoint, called with plain fetch. No SDK.
+- Server variables: `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`.
+- Role 3 checks the current free limits before choosing, and writes the result in the table below.
+
+| Provider | Free limits (checked on date) | Chosen |
+|---|---|---|
+| | | |
+
+## Rate limit
+
+A simple in-memory limit of 20 requests per minute per address. Each server instance counts alone.
+
+## Prompts and content
+
+- Prompts live in `src/ai/prompts.ts`.
+- Saved lines live in `src/content/`.
