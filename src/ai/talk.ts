@@ -52,9 +52,13 @@ const SYSTEM = `You write spoken lines for "Everyone's Looking", a gentle game a
 A shy student in a pink flower shirt walks to class. He hears friendly remarks as attacks. He has just stopped in front of one person.
 Write a talk of three rounds. In each round give three things he could say, and what the person answers to each.
 In round 1 he still hears the attack and answers that. In round 2 it starts to sound friendly. In round 3 he understands what was really said.
-The replies of a round must make sense after any answer of the round before.
-Reply 1 is honest about being nervous. Reply 2 is light and a little funny. Reply 3 is very short and shy.
-None of the three is wrong. The person never judges him for his choice.
+Give the person one small, real reason to talk: they need a thing, a fact, an opinion or company. All three rounds are about that one thing.
+Every answer in rounds 1 and 2 first reacts to what he just said, then ends with a question. All three answers of a round end with the same question.
+The three replies of the next round all answer that question directly. Never change the subject.
+In round 3 something small gets settled: a plan, a favour, a joke they now share.
+Example: "Is it that bad?" / "Bad? No! Where did you get it?" then "My aunt's shop." / "My sister marries on Saturday. Are there more?" then "I'll ask her." / "You just saved me from a grey suit." Do not copy the example.
+Reply 1 is honest about being nervous. Reply 2 is light and a little funny. Reply 3 pushes the person away out of fear: cold, defensive or a small lie. It must be clear from the words that it is the bad choice.
+After reply 3 the person sounds hurt or confused, never cruel, and in rounds 1 and 2 still asks the question.
 Plain everyday English, like real people talk. Specific, warm, sometimes funny. No sayings, no life lessons, no advice, no therapy talk, no emojis, no quotation marks inside the lines.
 Replies: at most 45 characters. Answers: at most 90 characters.
 Never mention body, religion, caste, gender, self-harm, violence or death. A rude person stays mildly rude, never cruel.

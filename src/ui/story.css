@@ -165,3 +165,6 @@ body:has(.st-pause, .st-settings) .wh-say { opacity: 0; }
 /* One thing to read at a time. */
 .wh-say { transition: opacity 0.2s; }
 body:has(.st-title) .wh-say { opacity: 0; }
+.st-said b { margin-left: 8px; font-weight: 700; }
+.st-better { color: #1f7a5c; }
+.st-worse { color: #c4135a; }
