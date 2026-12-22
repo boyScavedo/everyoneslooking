@@ -6,7 +6,7 @@ This file is the single home for branches, pull requests and git steps. Commands
 
 - `main`: stable. Always playable, always what Vercel shows as production. Only role 1 merges dev into main, at the checkpoints, with a merge commit.
 - `dev`: unstable integration. Every feature lands here first. Default branch on GitHub until submission, so new pull requests aim at dev.
-- `feature/<role>-<short-name>`: one task each, for example `feature/r1-breathing`. Also `fix/<role>-<short-name>`. Started from dev, squash merged into dev, then deleted.
+- `feature/<role>-<short-name>`: one task each, for example `feature/r1-breathing`. Also `fix/<role>-<short-name>`. Started from dev, rebase merged into dev, then deleted.
 - Nobody commits directly to main or dev. GitHub cannot enforce this on a free private repo, so it is a team rule until the repo is public.
 - Bug in main: fix it through dev like everything else, then promote again.
 
@@ -19,7 +19,7 @@ gitGraph
   checkout "feature/r1-breathing"
   commit id: "feat(game): add breathing window"
   checkout dev
-  commit id: "squash of breathing window"
+  commit id: "breathing window on dev"
   checkout main
   merge dev id: "promote dev to main"
 ```
@@ -91,10 +91,10 @@ R1-5
 Run pnpm dev, walk to a ghost and stay."
 ```
 
-3. Role 1 merges it. Role 1 uses a squash merge and deletes the branch:
+3. Role 1 merges it. Role 1 uses a rebase merge and deletes the branch:
 
 ```bash
-gh pr merge <number> --squash --delete-branch
+gh pr merge <number> --rebase --delete-branch
 ```
 
 ## Update after dev moved
