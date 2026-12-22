@@ -16,6 +16,7 @@ test('a request holds only known small values', () => {
   for (const bad of [null, 'x', {}, { ...q, day: 0 }, { ...q, fear: 'high' }, { ...q, avoided: 1.5 }]) assert.equal(readRequest(bad), null);
 });
 test('every person has saved words that follow the same rules', () => {
-  for (const s of strangers) { assert.ok(readTalk(JSON.stringify(TALKS[s.id])), s.id); assert.ok(AFTER[s.id], s.id); }
+  for (const s of strangers) { assert.ok(readTalk(JSON.stringify(TALKS[s.id])), s.id); assert.ok(AFTER[s.id], s.id);
+    for (const { answers } of TALKS[s.id].rounds.slice(0, 2)) assert.equal(new Set(answers.map((a) => a.split(/[.!,] /).at(-1).toLowerCase())).size === 1 && answers[0].endsWith('?'), true, s.id + ': ' + answers); }
   for (const f of FEED) assert.equal(!!f.options, !!f.answers);
 });
