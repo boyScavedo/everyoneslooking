@@ -2,9 +2,9 @@
 import { useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
-import { Hud } from '../../r2-5-hud/src/ui/Hud';
-import { WorldHud } from '../../r2-5-hud/src/ui/WorldHud';
-import type { HudState } from '../../r2-5-hud/src/ui/hudState';
+import { Hud } from './Hud';
+import { WorldHud } from './WorldHud';
+import type { HudState } from './hudState';
 import { game, strangers, view } from '../game/run';
 import { useLive } from './useLive';
 
