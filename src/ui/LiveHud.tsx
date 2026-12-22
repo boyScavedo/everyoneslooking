@@ -23,7 +23,7 @@ export function LiveHud() {
 const HEAR = 9; // metres
 const LINGER = 4; // seconds a person's real sentence stays
 
-/** The breath ring around him and the one sentence he hears. Render inside the Canvas. */
+/** The breath bar at his feet and the one sentence he hears. Render inside the Canvas. */
 export function LiveWorldHud() {
   const ringAt = useRef<Group>(null);
   const wordsAt = useRef<Group>(null);
