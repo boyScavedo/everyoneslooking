@@ -81,17 +81,35 @@
 .st-said { color: #6a6354; font-size: 16px; }
 .st-talk .st-answer { margin: 6px 0 14px; font: 600 27px/1.2 var(--font-baloo), system-ui, sans-serif; animation: st-up 0.35s ease-out both; }
 
-.st-ended { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; font-size: 20px; }
-.st-ended h2 { font: 800 56px/1.1 var(--font-baloo), system-ui, sans-serif; }
 
 .st-flash { position: absolute; inset: 0; background: #fff; animation: st-flash 0.5s ease-out both; }
-.st-rec { position: absolute; top: 26px; left: 28px; padding: 10px 16px; border-radius: 12px; background: rgba(12, 16, 22, 0.88); font-size: 18px; font-weight: 700; }
-.st-rec span { margin-left: 8px; font-weight: 400; color: #b9c6d2; }
-.st-words { position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%); min-width: 420px; padding: 16px 28px; border-radius: 14px; background: rgba(12, 16, 22, 0.88); text-align: center; }
-.st-words small { font-size: 18px; color: #b9c6d2; }
-.st-words p { margin-top: 6px; font-size: 28px; font-weight: 700; animation: st-up 0.35s ease-out both; }
-.st-skip { position: absolute; right: 28px; top: 30px; }
-
+.st-frame { position: absolute; inset: 0; border: 14px solid #fffaf0; border-bottom-width: 26px; }
+.st-rec { position: absolute; top: 30px; left: 34px; display: flex; align-items: center; gap: 14px; padding: 10px 20px 7px; border-radius: 6px 18px 18px 18px; background: #fffaf0; color: #22303c; font: 800 26px/1.1 var(--font-baloo), system-ui, sans-serif; }
+.st-rec i { display: flex; gap: 6px; margin-top: -4px; }
+.st-rec s { width: 11px; height: 11px; border-radius: 50%; background: #d9d2c3; }
+.st-rec s.st-on { background: #d81b66; }
+.st-words { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: 640px; max-width: calc(var(--vw) * 90); padding: 16px 28px 14px; border-radius: 6px 24px 24px 24px; background: #fffaf0; color: #22303c; box-shadow: 0 14px 36px rgba(9, 14, 22, 0.35); animation: st-in 0.25s ease-out both; }
+.st-words small { font: 600 20px/1.2 var(--font-baloo), system-ui, sans-serif; color: #55636f; opacity: 1; }
+.st-words small b { font-weight: 800; color: #c4135a; }
+.st-was { margin-top: 2px; font-size: 16px; color: #66727d; }
+.st-was s { text-decoration-color: #d81b66; text-decoration-thickness: 2px; }
+.st-real { margin-top: 8px; font: 700 32px/1.12 var(--font-baloo), system-ui, sans-serif; text-wrap: balance; visibility: hidden; }
+.st-real.st-on { visibility: visible; animation: st-up 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.st-words ul { display: grid; gap: 5px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #e5dccb; list-style: none; }
+.st-words li { display: grid; grid-template-columns: 1fr 1.35fr; gap: 16px; font-size: 16px; line-height: 1.3; }
+.st-words li b { color: #c4135a; font-weight: 600; text-align: right; }
+.st-skips { position: absolute; right: 34px; top: 30px; display: flex; gap: 8px; }
+.st .st-skip { pointer-events: auto; cursor: pointer; padding: 7px 18px 7px 8px; border: 0; border-radius: 18px; background: #fffaf0; color: #22303c; font: 700 20px/1.2 var(--font-baloo), system-ui, sans-serif; }
+.st-skip .st-key, .st-end .st-key { background: #22303c; color: #fff; box-shadow: none; }
+.st-end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px; padding: 0 calc(var(--vw) * 52) 0 calc(var(--vw) * 6); pointer-events: auto; color: #1d2833; background: #ffd98a; animation: st-in 0.4s ease-out both; }
+.st-end-home { color: #fff6e0; background: #33436a; }
+.st-end-late { background: #e8b2a0; }
+.st-end > :not(svg) { position: relative; }
+.st-end h2 { margin-bottom: 18px; font: 800 clamp(48px, calc(var(--vw) * 6.4), 88px)/0.95 var(--font-baloo), system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; animation: st-up 0.6s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.st-end button { cursor: pointer; padding: 11px 24px 9px 12px; border: 0; border-radius: 16px 11px 18px 12px; background: #fff6e0; color: #1d2833; font: 700 25px/1.2 var(--font-baloo), system-ui, sans-serif; text-align: left; transition: transform 0.18s ease-out; }
+.st-end button:hover { transform: translateX(6px); }
+.st-end .st-again { background: none; color: inherit; font-size: 21px; }
+.st-end button:focus-visible, .st-skip:focus-visible { outline: 3px solid #1d6fd6; outline-offset: 2px; }
 .st-results { position: absolute; inset: 0; display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: calc(var(--vw) * 5); padding: 0 calc(var(--vw) * 6); background: #f3ecdf; color: #22303c; pointer-events: auto; animation: st-in 0.4s ease-out both; }
 .st-tale h2 { font: 800 60px/0.95 var(--font-baloo), system-ui, sans-serif; margin: 6px 0 14px; letter-spacing: -0.02em; text-wrap: balance; }
 .st-tale > p { max-width: 42ch; font-size: 20px; line-height: 1.45; }
@@ -110,7 +128,7 @@
 @keyframes st-up { from { opacity: 0; transform: translateY(10px); } }
 @keyframes st-flash { to { opacity: 0; } }
 @keyframes st-pass { 0% { opacity: 0; } 8%, 75% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .st-flash { animation-duration: 0.01s; } .st .ph, .st-menu h1, .st-intro p, .st-words p, .st-talk .st-answer { animation-name: st-in; } }
+@media (prefers-reduced-motion: reduce) { .st-flash { animation-duration: 0.01s; } .st .ph, .st-menu h1, .st-intro p, .st-real, .st-end h2, .st-talk .st-answer { animation-name: st-in; } }
 @media (max-height: 640px) { .st-menu h1 { font-size: 72px; } }
 
 .st-talk small i { float: right; display: flex; gap: 6px; }
@@ -127,7 +145,7 @@
 .st-beat { animation: st-beat 1s ease-in-out infinite; }
 @keyframes st-beat { 0%, 45%, 100% { transform: scale(1); } 12% { transform: scale(0.9); } 24% { transform: scale(0.97); } 32% { transform: scale(0.91); } }
 .st-vignette { inset: -8% !important; }
-.st-title { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font: 800 88px/1 var(--font-baloo), system-ui, sans-serif; letter-spacing: -0.02em; animation: st-title 3.4s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.st-title { position: absolute; top: 19%; left: 0; right: 0; text-align: center; font: 800 60px/1 var(--font-baloo), system-ui, sans-serif; letter-spacing: -0.02em; animation: st-title 3.4s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
 .st-fear { color: #fff; text-shadow: 0 4px 0 #1d2833, 0 0 30px #05070b; }
 .st-doubt { color: #fff3d0; text-shadow: 0 4px 0 #4b6070; }
 .st-pride { color: #ffd98a; text-shadow: 0 5px 0 #c4135a, 0 0 34px rgba(255, 46, 126, 0.6); }

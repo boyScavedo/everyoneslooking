@@ -1,6 +1,6 @@
 'use client';
 
-import { game, replay, view, onGameEvent } from '../game/run';
+import { door, game, replay, view, onGameEvent } from '../game/run';
 import { settings } from './settings';
 
 const MASTER = 0.7;
@@ -28,6 +28,14 @@ export function toggleMusic(): void {
 }
 const BAR = 4.4; // seconds
 const CHORDS = [[110, 164.8, 261.6, 329.6], [87.3, 174.6, 220, 329.6], [130.8, 196, 246.9, 329.6], [98, 146.8, 246.9, 293.7]];
+/** The menu has its own tune: a small music box in three, brighter than the street. Notes per eighth, 0 is a rest. */
+const MENU_BAR = 2.1; // seconds
+const MENU: [number, number[]][] = [
+  [130.8, [523.3, 659.3, 784, 1046.5, 784, 659.3]], [110, [440, 523.3, 659.3, 880, 659.3, 523.3]],
+  [174.6, [698.5, 880, 1046.5, 880, 0, 698.5]], [196, [587.3, 784, 987.8, 784, 587.3, 0]],
+  [130.8, [784, 0, 1046.5, 1318.5, 1046.5, 784]], [164.8, [659.3, 784, 987.8, 0, 784, 659.3]],
+  [174.6, [880, 1046.5, 0, 880, 698.5, 0]], [196, [784, 0, 587.3, 659.3, 0, 0]],
+];
 const GOOD_NOTES = [392, 494, 587];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -47,6 +55,7 @@ export function startSound(): () => void {
     footSrc: AudioBufferSourceNode | null;
     birds: GainNode;
     tune: GainNode;
+    menu: GainNode; // the music box, only on the menu
     air: GainNode; // everything the fear makes louder, quiet by daylight
   } | null = null;
   const buffers = new Map<string, AudioBuffer>();
@@ -62,6 +71,8 @@ export function startSound(): () => void {
   let nextBeat = 0;
   let nextBar = 0;
   let bar = 0;
+  let menuBar = 0;
+  let onMenu = false;
 
   const load = async (c: AudioContext, name: string) => {
     try {
@@ -107,10 +118,11 @@ export function startSound(): () => void {
   };
 
   // Soft synth note at an absolute audio time.
-  const tone = (freq: number, dur: number, gain: number, to: AudioNode, t: number) => {
+  const tone = (freq: number, dur: number, gain: number, to: AudioNode, t: number, type: OscillatorType = 'sine') => {
     if (!ctx) return;
     const o = ctx.createOscillator();
     const g = ctx.createGain();
+    o.type = type;
     o.frequency.value = freq;
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
@@ -149,8 +161,17 @@ export function startSound(): () => void {
     if (!ctx || !out) return;
     const now = ctx.currentTime;
 
-    out.tune.gain.setTargetAtTime(music.on ? (ph === 'title' || day ? 1 : 0.55) * settings.music : 0, now, 0.25);
-    if (now >= nextBar) {
+    const menu = ph === 'title' && door.intro < 0 && !door.open;
+    if (menu !== onMenu) { onMenu = menu; nextBar = now + (menu ? 0.1 : 0.6); menuBar = 0; }
+    out.tune.gain.setTargetAtTime(music.on && !menu ? (page || day ? 1 : 0.55) * settings.music : 0, now, 0.25);
+    out.menu.gain.setTargetAtTime(music.on && menu ? settings.music : 0, now, 0.15);
+    if (now >= nextBar && menu) {
+      const [bass, notes] = MENU[menuBar++ % MENU.length], at = now + 0.03, eighth = MENU_BAR / 6;
+      tone(bass, 0.9, 0.16, out.menu, at, 'triangle');
+      for (const beat of [2, 4]) for (const n of [2, 3]) tone(bass * n, 0.35, 0.035, out.menu, at + beat * eighth, 'triangle');
+      notes.forEach((f, i) => { if (f) { tone(f, 0.8, 0.075, out!.menu, at + i * eighth, 'triangle'); tone(f * 2, 0.4, 0.018, out!.menu, at + i * eighth); } });
+      nextBar = at - 0.03 + MENU_BAR;
+    } else if (now >= nextBar) {
       const chord = CHORDS[bar % 4], at = Math.max(now, nextBar) + 0.05;
       chord.forEach((f, i) => tone(f, BAR * 1.15, i ? 0.035 : 0.07, out!.tune, at + i * 0.05));
       [3, 2, 1, 2, 3, 1].forEach((n, i) => { if ((bar + i * 2) % 5) tone(chord[n] * 2, 0.9, 0.028, out!.tune, at + (i * BAR) / 6); });
@@ -206,13 +227,16 @@ export function startSound(): () => void {
     tune.connect(master);
     const sfx = c.createGain();
     sfx.connect(master);
+    const menu = c.createGain();
+    menu.gain.value = 0;
+    menu.connect(master);
     await Promise.all(FILES.map((f) => load(c, f)));
     if (closed) return;
     loop('fog-wind-loop.mp3', 0.25, bus);
     loop('street-night-traffic.mp3', 0.12, bus);
     const birds = loop('replay-birds.mp3', 0, sfx);
     const foot = loop('footsteps-stone.mp3', 0, sfx);
-    out = { master, bus, tune, sfx, foot: foot?.g ?? c.createGain(), footSrc: foot?.src ?? null, birds: birds?.g ?? c.createGain(), air };
+    out = { master, bus, tune, menu, sfx, foot: foot?.g ?? c.createGain(), footSrc: foot?.src ?? null, birds: birds?.g ?? c.createGain(), air };
     raf = requestAnimationFrame(frame);
   };
 

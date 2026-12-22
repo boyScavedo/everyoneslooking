@@ -4,7 +4,7 @@ import type { ChatMessage, GameEvent, Outcome, ReplayFrame, ReplayMoment, Strang
 export const CLIP = 50;
 const LEAD = 32; // frames shown before the event
 
-/** The best moments of a run: at most 3, never overlapping, in the order they happened. */
+/** Everybody he met on this walk, talked to or walked around: one moment each, in the order they happened. */
 export function pickMoments(frames: ReplayFrame[], events: GameEvent[], strangers: Stranger[]): ReplayMoment[] {
   if (!frames.length) return [];
   const last = frames.length - 1;
@@ -32,12 +32,10 @@ export function pickMoments(frames: ReplayFrame[], events: GameEvent[], stranger
     const from = Math.max(0, Math.min(at - LEAD, last - CLIP));
     found.push({ score, from, to: Math.min(last, from + CLIP), reason, strangerId });
   }
-  found.sort((a, b) => b.score - a.score || a.from - b.from);
-  const picked: typeof found = [];
-  for (const m of found) {
-    if (picked.length < 3 && picked.every((p) => m.from >= p.to || m.to <= p.from)) picked.push(m);
-  }
-  return picked
+  // A talk says more than walking around, and both say more than who stood nearby at the end.
+  found.sort((a, b) => a.score - b.score);
+  return found
+    .filter((m, i) => found.findIndex((o) => o.strangerId === m.strangerId) === i)
     .sort((a, b) => a.from - b.from)
     .map((m) => ({ from: frames[m.from].t, to: frames[m.to].t, reason: m.reason, strangerId: m.strangerId }));
 }

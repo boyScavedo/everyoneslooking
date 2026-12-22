@@ -138,7 +138,7 @@ export function Eyes({ level, proud = false }: { level: number; proud?: boolean 
       {EYES.map(([x, y, w], i) => {
         const a = Math.atan2(50 - y, 50 - x), open = level > (i + 0.5) / EYES.length;
         return (
-          <svg key={i} viewBox="0 0 120 60" style={{ left: x + '%', top: y + '%', width: w, transform: `rotate(${(i % 3 - 1) * 9}deg) scaleY(${open ? 1 : 0})` }}>
+          <svg key={i} viewBox="0 0 120 60" style={{ left: (x < 50 ? x * 0.5 : 100 - (100 - x) * 0.75) + '%', top: y + '%', width: w * 0.52, transform: `rotate(${(i % 3 - 1) * 9}deg) scaleY(${open ? 1 : 0})` }}>
             {[30, 90].map((cx) => proud
               ? <path key={cx} d={`M${cx - 20} 40q20 -34 40 0`} fill="none" stroke={SUN} strokeWidth="9" strokeLinecap="round" />
               : <g key={cx}><path d={`M${cx - 27} 32q27 -38 54 0q-27 32 -54 0z`} fill="#fff" stroke={INK} strokeWidth="4" /><circle className="art-stare" cx={cx + Math.cos(a) * 11} cy={31 + Math.sin(a) * 6} r="8" fill={INK} /></g>)}
@@ -146,6 +146,26 @@ export function Eyes({ level, proud = false }: { level: number; proud?: boolean 
         );
       })}
     </div>
+  );
+}
+/** The page at the end of a walk: going home at night, a clock that is too fast, or a street full of friends. */
+export function Leaving({ outcome }: { outcome: 'home' | 'late' | 'class' }) {
+  const home = outcome === 'home', late = outcome === 'late';
+  return (
+    <svg className="art-scape" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+      <rect width="1600" height="900" fill={home ? '#33436a' : late ? '#e8b2a0' : SUN} />
+      {home && <>
+        <circle cx="820" cy="150" r="62" fill="#f6edc9" />
+        <path d="M0 900V640l150 -90l150 90v-60h170v80l130 -100l130 100V900z" fill="#2a3757" />
+        <path d="M1150 900V330l230 -170l230 170v570z" fill="#59413f" /><path d="M1110 350l270 -205l270 205" stroke="#a5485b" strokeWidth="44" fill="none" strokeLinejoin="round" />
+        <rect x="1390" y="520" width="170" height="380" fill="#ffd98a" /><path d="M1390 520l-92 46v334h92z" fill="#8a5a3c" /><circle cx="1312" cy="730" r="9" fill="#ffd98a" />
+        <path d="M1390 900h170l-60 0H1000z" fill="#ffd98a" opacity="0.5" />
+        <rect y="850" width="1600" height="50" fill="#222d49" />
+      </>}
+      {late && <><circle cx="1330" cy="290" r="210" fill="#fff" stroke={INK} strokeWidth="26" /><path d="M1330 290V140M1330 290l64 60" stroke={INK} strokeWidth="24" strokeLinecap="round" /><rect y="820" width="1600" height="80" fill="#c98b78" /></>}
+      {!home && !late && <><path d="M700 900L980 560L1180 700L1420 430L1600 600V900z" fill="#fbc96a" /><Folk x={820} y={420} s={1.5} colour={LEAF} hair={2} grin /><Folk x={1330} y={400} s={1.5} colour="#7a4fa3" hair={1} grin /></>}
+      <g className="art-rise"><g transform={home ? 'translate(860 470) scale(2)' : 'translate(960 420) scale(2.25)'}><Boy mood={home ? 'sad' : late ? 'scared' : 'proud'} /></g></g>
+    </svg>
   );
 }
 /** What stands behind him on the intro page, another one every day. */
