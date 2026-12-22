@@ -1,5 +1,6 @@
 /** Values from docs/LOOK.md. Change them there first. */
 export const COLOURS = {
+  skin: '#E3AC82', // his, the same as in src/ui/Art.tsx
   fog: '#8FA0AE',
   asphalt: '#2B333C',
   ghostRim: '#CFE3F2',

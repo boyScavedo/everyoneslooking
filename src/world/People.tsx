@@ -8,7 +8,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { game, strangers, talk, view, onGameEvent } from '../game/run';
 import { circles } from './cold';
 import { ghostFace, hideFeatures, scaredFace } from './face';
-import { ghostMaterial, markShirt, shirtMaterial } from './materials';
+import { ghostMaterial, markShirt, shirtMaterial, skinMaterial } from './materials';
 
 const PERSON_HEIGHT = 1.75; // same people as Person.tsx: size, faces and ghost look
 const CHIN_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.22); // faces read from the high camera
@@ -119,7 +119,7 @@ function Hero() {
         m.geometry = geo;
         m.material = hm;
       }
-      if (m.name === 'head-mesh') made.push((m.geometry = hideFeatures(m.geometry, 0.37, 0.45)));
+      if (m.name === 'head-mesh' && !Array.isArray(m.material)) made.push((m.geometry = hideFeatures(m.geometry, 0.37, 0.45)), (m.material = skinMaterial(m.material)));
     });
     return () => made.forEach((m) => m.dispose());
   }, [scene]);

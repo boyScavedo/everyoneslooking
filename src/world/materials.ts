@@ -35,11 +35,24 @@ export function markShirt(geometry: THREE.BufferGeometry): THREE.BufferGeometry 
   return marked;
 }
 
+/** Swaps the model's brown swatches for his own skin colour and keeps their shading. No other swatch is this red. */
+const LIGHTER = 'if (diffuseColor.r > 0.1 && diffuseColor.r > diffuseColor.g * 2.2) diffuseColor.rgb = uSkin * mix(0.82, 1.0, smoothstep(0.2, 0.42, diffuseColor.r));';
+export function skinMaterial(source: THREE.Material): THREE.Material {
+  const material = source.clone();
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uSkin = { value: new THREE.Color(COLOURS.skin) };
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSkin;').replace('#include <color_fragment>', '#include <color_fragment>\n' + LIGHTER);
+  };
+  material.customProgramCacheKey = () => 'skin';
+  return material;
+}
+
 export function shirtMaterial(source: THREE.Material): THREE.Material {
   const material = source.clone() as THREE.MeshStandardMaterial;
   material.roughness = 1;
   material.metalness = 0;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uSkin = { value: new THREE.Color(COLOURS.skin) };
     shader.uniforms.uShirt = { value: new THREE.Color(COLOURS.shirt) };
     shader.uniforms.uFlower = { value: new THREE.Color(COLOURS.flower) };
     shader.vertexShader = shader.vertexShader
@@ -52,6 +65,7 @@ export function shirtMaterial(source: THREE.Material): THREE.Material {
       .replace(
         '#include <common>',
         `#include <common>
+        uniform vec3 uSkin;
         uniform vec3 uShirt;
         uniform vec3 uFlower;
         varying float vShirt;
@@ -68,6 +82,7 @@ export function shirtMaterial(source: THREE.Material): THREE.Material {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        ${LIGHTER}
         if (vShirt > 0.5) diffuseColor.rgb = mix(uShirt, uFlower, flowers(vec2(vBind.x + vBind.z, vBind.y)));`,
       )
       // A little self-light so the pink does not turn muddy in the cold light.
