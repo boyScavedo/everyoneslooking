@@ -29,15 +29,15 @@ interface Hidden {
   sideAt: number;
   leave: number; // seconds moving away without a break while staying
   rude: Set<string>; // ids of rude strangers, set by createRun
-  honest: number; // anxiety an honest reply costs
-  warm: number; // how much he gave in this talk
+  honest: number; // anxiety an honest reply takes away
+  cold: number; // times he pushed this person away
   drain: number; // breath per second while running
   see: number;
   skills: Skill[];
 }
 
 // One run at a time: reset by createRun.
-let h: Hidden = { exhausted: false, prevAction: false, vx: 0, vz: 0, side: 0, sideAt: -1, leave: 0, rude: new Set(), honest: 8, warm: 0, drain: 20, see: SEE, skills: [] };
+let h: Hidden = { exhausted: false, prevAction: false, vx: 0, vz: 0, side: 0, sideAt: -1, leave: 0, rude: new Set(), honest: 4, cold: 0, drain: 20, see: SEE, skills: [] };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 // Anxiety changes always stay within 0 to 100.
@@ -69,8 +69,8 @@ export function createRun(opts: { seed: number; mode: Mode; strangers: Stranger[
     sideAt: -1,
     leave: 0,
     rude: new Set(opts.strangers.filter((s) => s.kind === 'rude').map((s) => s.id)),
-    honest: thought === 1 ? 11 : thought === 2 ? 5 : 8,
-    warm: 0,
+    honest: thought === 1 ? 2 : thought === 2 ? 6 : 4,
+    cold: 0,
     drain: (thought === 0 ? 14 : 20) * (progress.skills.includes('longerBreath') ? 0.7 : 1),
     see: thought === 1 ? 7.5 : SEE,
     skills: progress.skills,
@@ -120,21 +120,22 @@ function avoid(state: GameState, g: Ghost, events: GameEvent[]): void {
   events.push({ t: state.elapsed, type: 'fled', strangerId: g.strangerId });
 }
 
-/** He says something: 0 honest, 1 light, 2 short. Honest costs the most now and gives the most back at the end. The third one ends the talk. */
+/** He says something: 0 honest, 1 light, 2 pushes the person away. The first two calm him, the last one makes it worse and the ghost stays a ghost. The third reply ends the talk. */
 export function answer(state: GameState, kind: number): GameEvent[] {
   const st = state.staying, g = state.ghosts.find((x) => x.strangerId === st?.strangerId);
   if (!st || !g) return [];
   const { cycle } = st;
   cycle.good += 1;
-  h.warm = (cycle.good === 1 ? 0 : h.warm) + [2, 1, 0][kind];
-  g.clarity = Math.min(3, g.clarity + 1) as Ghost['clarity'];
+  const bad = kind === 2;
+  h.cold = (cycle.good === 1 ? 0 : h.cold) + (bad ? 1 : 0);
+  if (!bad) g.clarity = Math.min(3, g.clarity + 1) as Ghost['clarity'];
   state.elapsed += TALK_TIME;
-  bump(state, [h.honest, 3, 0][kind] * g.size);
-  const events: GameEvent[] = [{ t: state.elapsed, type: 'breath', strangerId: g.strangerId, good: true }];
+  bump(state, bad ? 12 * g.size : -[h.honest, 2][kind]);
+  const events: GameEvent[] = [{ t: state.elapsed, type: 'breath', strangerId: g.strangerId, good: !bad }];
   if (cycle.good < 3) return events;
   g.mode = 'human';
   g.clarity = 3;
-  bump(state, -(h.rude.has(g.strangerId) ? 3 : 8) - 5 * h.warm);
+  if (h.cold < 2) bump(state, h.rude.has(g.strangerId) ? -3 : -6);
   state.staying = null;
   state.phase = 'street';
   events.push({ t: state.elapsed, type: 'revealed', strangerId: g.strangerId });

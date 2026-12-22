@@ -153,9 +153,9 @@ function Hero() {
     m.sadT -= h;
     let close = -1, best = 5;
     game.ghosts.forEach((g, i) => { const d = Math.hypot(view.ghosts[i].x - p.x, view.ghosts[i].z - p.z); if (g.mode !== 'human' && d < best) { best = d; close = i; } });
-    const glad = talk.id ? talk.round > 0 : lvl < 70 && m.sadT <= 0 && (m.gladT > 0 || crowd.time > 0 || (lvl < 15 && close < 0));
+    const glad = talk.id ? talk.round > 0 && talk.kind !== 2 : lvl < 70 && m.sadT <= 0 && (m.gladT > 0 || crowd.time > 0 || (lvl < 15 && close < 0));
     m.joy += ((glad ? 1 : 0) - m.joy) * ease;
-    m.sad += ((m.sadT > 0 && !talk.id && lvl < 70 ? 1 : 0) - m.sad) * ease;
+    m.sad += (((talk.id ? talk.round > 0 && talk.kind === 2 : m.sadT > 0 && lvl < 70) ? 1 : 0) - m.sad) * ease;
     m.gasp += ((talk.id ? 0.4 : close >= 0 ? 1 - best / 5 : game.player.running ? 0.45 : 0) - m.gasp) * ease;
     const eyes = close >= 0 ? Math.sin(Math.atan2(view.ghosts[close].x - p.x, view.ghosts[close].z - p.z) - turn.current) : 0;
     m.look += (eyes - m.look) * ease;
