@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CAPTIONS, ENDINGS, ENDING_LIST, FINALE, PLACES, SECRETS, THOUGHTS, morning, type Found } from '../content/story';
-import { begin, door, endTalk, forget, found, game, nextIntro, nextMorning, onGameEvent, pride, progress, replay, restart, say as reply, nextMoment, showResults, spoken, startReplay, strangers, talk, toMenu } from '../game/run';
+import { begin, door, endTalk, forget, found, game, nextIntro, nextMorning, onGameEvent, pause, pride, progress, replay, restart, say as reply, nextMoment, showResults, spoken, startReplay, strangers, talk, toMenu } from '../game/run';
 import { crowd } from '../game/crowd';
 import { DOOR } from '../game/sim/map';
 import { corner } from '../game/sim/step';
 import { Chat } from './Phone';
 import { music, toggleMusic } from './sound';
-import { Crowd, Eyes, Leaving, Morningscape, Picture, Portrait, type Mood } from './Art';
+import { Crowd, Eyes, Leaving, Morningscape, Picture, Resting, Portrait, type Mood } from './Art';
 import { change, settings } from './settings';
 import type { Place } from '../shared/types';
 import { useLive } from './useLive';
@@ -63,7 +63,7 @@ function Settings() {
       {slide('Sounds', now.sound, (sound) => change({ sound }))}
       {slide('Text and button size', now.size, (size) => change({ size }), 0.8, 1.3)}
       {slide('Camera shake', now.shake, (shake) => change({ shake }))}
-      <p className="st-keys"><Key>WASD</Key> walk <Key>Shift</Key> run <Key>Space</Key> talk <Key>E</Key> say hi <Key>Tab</Key> phone</p>
+      <p className="st-keys"><Key>WASD</Key> walk <Key>Shift</Key> run <Key>Space</Key> talk <Key>E</Key> say hi <Key>Tab</Key> phone <Key>Esc</Key> pause</p>
       <button type="button" className="st-erase" onClick={() => { if (sure) forget(); setSure(!sure); }}>{sure ? 'Really erase every day and ending?' : 'Erase progress'}</button>
     </section>
   );
@@ -180,6 +180,22 @@ function Walking() {
   );
 }
 
+/** Esc: he sits down for a moment and the street waits. */
+function Paused() {
+  const page = useLive(() => door.page, 60);
+  if (page === 'settings') return <Settings />;
+  return (
+    <section className="st-end st-pause" role="dialog" aria-label="Paused">
+      <Resting />
+      <h2>Take your time.</h2>
+      <button type="button" onClick={(e) => { e.currentTarget.blur(); pause.on = false; }}><Key>Esc</Key>Walk on</button>
+      <button type="button" className="st-again" onClick={() => { door.page = 'settings'; }}>Settings</button>
+      <button type="button" className="st-again" onClick={(e) => { e.currentTarget.blur(); restart(); }}>Start this day again</button>
+      <button type="button" className="st-again" onClick={toMenu}>Main menu</button>
+    </section>
+  );
+}
+
 function Ended() {
   const outcome = game.outcome ?? 'home';
   return (
@@ -244,11 +260,12 @@ function Results() {
 
 /** Every screen that tells the story. The numbers live in Prachi's HUD, not here. */
 export default function Story() {
-  const { phase, open, intro, seed } = useLive(() => ({ phase: game.phase, open: door.open, intro: door.intro >= 0, seed: game.seed }), 60);
+  const { phase, open, intro, seed, paused } = useLive(() => ({ paused: pause.on, phase: game.phase, open: door.open, intro: door.intro >= 0, seed: game.seed }), 60);
   return (
     <div className="st" aria-live="polite">
       {phase === 'title' && (open ? <Morning /> : intro ? <Intro /> : <Menu />)}
       {(phase === 'street' || phase === 'stay' || phase === 'therapist') && <Walking key={seed} />}
+      {paused && <Paused />}
       {phase === 'ended' && <Ended />}
       {phase === 'replay' && <Replay />}
       {phase === 'results' && <Results />}

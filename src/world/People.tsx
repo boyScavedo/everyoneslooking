@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { bond, game, strangers, talk, view, onGameEvent } from '../game/run';
+import { crowd } from '../game/crowd';
 import { circles } from './cold';
 import { ghostFace, hideFeatures, scaredFace } from './face';
 import { ghostMaterial, markShirt, shirtMaterial, skinMaterial } from './materials';
@@ -77,14 +78,25 @@ export function useClone(modelId: string, makeFace: () => THREE.Group) {
   return { scene, mixer, actions, play, pose, face: scene.userData.face as THREE.Group };
 }
 
-/** His face follows the fear: 0 calm to 1 panic. Child order comes from scaredFace. */
-function setFear(face: THREE.Group, fear: number) {
-  const [, browL, , browR, mouth, inner, sweat] = face.children;
-  browL.rotation.z = 0.42 * (0.3 + 0.7 * fear);
+/** What his face says: fear 0 to 1, joy and sadness 0 to 1, gasp for a mouth that opens, look -1 to 1 for the eyes. Child order comes from scaredFace. */
+function setFace(face: THREE.Group, fear: number, joy: number, sad: number, gasp: number, look: number) {
+  const [eyeL, browL, eyeR, browR, mouth, inner, sweat, smile, frown, cheekL, cheekR] = face.children;
+  const glad = joy > 0.5, down = !glad && sad > 0.5;
+  browL.rotation.z = 0.42 * (0.3 + 0.7 * Math.max(fear, sad)) * (1 - joy) - 0.12 * joy;
   browR.rotation.z = -browL.rotation.z;
-  mouth.scale.set(0.05 + 0.03 * fear, 0.02 + 0.055 * fear, 1);
-  inner.visible = fear > 0.5;
+  browL.position.y = browR.position.y = 0.54 + 0.014 * Math.max(joy, gasp);
+  eyeL.position.x = -0.062 + 0.012 * look;
+  eyeR.position.x = 0.062 + 0.012 * look;
+  const wide = 1 - 0.25 * fear + 0.25 * joy; // small pupils for fear, big ones for joy
+  eyeL.scale.set(0.024 * wide, 0.03 * wide, 1);
+  eyeR.scale.copy(eyeL.scale);
+  const open = Math.max(fear, gasp);
+  mouth.visible = !glad && !down;
+  mouth.scale.set(0.05 + 0.03 * open, 0.02 + 0.055 * open, 1);
+  inner.visible = mouth.visible && open > 0.5;
   sweat.visible = fear > 0.6;
+  smile.visible = cheekL.visible = cheekR.visible = glad;
+  frown.visible = down;
 }
 
 const REDUCED = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -101,6 +113,11 @@ function Hero() {
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const fear = useRef(0);
+  const mood = useRef({ joy: 0, sad: 0, gasp: 0, look: 0, gladT: 0, sadT: 0 });
+  useEffect(() => onGameEvent((e) => {
+    if (e.type === 'revealed') { mood.current.gladT = 4; mood.current.sadT = 0; }
+    if (e.type === 'fled') { mood.current.sadT = 3.5; mood.current.gladT = 0; }
+  }), []);
   const turn = useRef(0);
   const prevSpeed = useRef(0);
   const accel = useRef(0);
@@ -130,7 +147,19 @@ function Hero() {
     const p = view.player;
     const lvl = game.anxiety;
     fear.current += (lvl / 100 - fear.current) * (1 - Math.exp(-5 * h));
-    setFear(face, fear.current);
+    // Glad after a talk, a hello or while he is calm. Sad after he walked around somebody. A gasp when a ghost is close.
+    const m = mood.current, ease = 1 - Math.exp(-9 * h);
+    if (!talk.id) m.gladT -= h;
+    m.sadT -= h;
+    let close = -1, best = 5;
+    game.ghosts.forEach((g, i) => { const d = Math.hypot(view.ghosts[i].x - p.x, view.ghosts[i].z - p.z); if (g.mode !== 'human' && d < best) { best = d; close = i; } });
+    const glad = talk.id ? talk.round > 0 : lvl < 70 && m.sadT <= 0 && (m.gladT > 0 || crowd.time > 0 || (lvl < 15 && close < 0));
+    m.joy += ((glad ? 1 : 0) - m.joy) * ease;
+    m.sad += ((m.sadT > 0 && !talk.id && lvl < 70 ? 1 : 0) - m.sad) * ease;
+    m.gasp += ((talk.id ? 0.4 : close >= 0 ? 1 - best / 5 : game.player.running ? 0.45 : 0) - m.gasp) * ease;
+    const eyes = close >= 0 ? Math.sin(Math.atan2(view.ghosts[close].x - p.x, view.ghosts[close].z - p.z) - turn.current) : 0;
+    m.look += (eyes - m.look) * ease;
+    setFace(face, fear.current, m.joy, m.sad, m.gasp, m.look);
     // Speed changes lean him; a stop from a sprint squashes him.
     const moving = p.speed > 0.15;
     const sprinting = moving && game.player.running;

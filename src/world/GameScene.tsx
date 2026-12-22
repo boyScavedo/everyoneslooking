@@ -7,7 +7,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { fx, game, found, progress, replay, talk, tick, view } from '../game/run';
+import { fx, game, found, pause, progress, replay, talk, tick, view } from '../game/run';
 import { LiveWorldHud } from '../ui/LiveHud';
 import { useLive } from '../ui/useLive';
 import { hero, warmth } from './cold';
@@ -182,7 +182,7 @@ export default function GameScene() {
   const [warm, setWarm] = useState(false);
   const done = useCallback(() => setWarm(true), []);
   // The menu, the morning and the results cover the street, so it rests behind them.
-  const covered = useLive(() => game.phase === 'title' || game.phase === 'results', 30);
+  const covered = useLive(() => game.phase === 'title' || game.phase === 'results' || pause.on, 30);
   return (
     <Canvas flat frameloop={covered && warm ? 'never' : 'always'} shadows="percentage" dpr={level ? 1 : [1, 1.5]} camera={{ position: [2, 7, 10.5], fov: 40, far: 160 }}>
       <Clock />

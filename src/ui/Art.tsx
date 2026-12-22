@@ -168,6 +168,21 @@ export function Leaving({ outcome }: { outcome: 'home' | 'late' | 'class' }) {
     </svg>
   );
 }
+/** Behind the Esc menu: a bench under a tree, and nobody looking. */
+export function Resting() {
+  return (
+    <svg className="art-scape" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+      <rect width="1600" height="900" fill="#bfe0d4" />
+      <circle cx="800" cy="190" r="78" fill="#fff3d0" />
+      <path d="M0 900V700Q420 560 860 660T1600 590V900z" fill="#8fc3a0" />
+      <path d="M1390 900V380h64v520z" fill="#7a5233" /><circle cx="1420" cy="230" r="230" fill="#4b8655" /><circle cx="1250" cy="300" r="140" fill="#5f9a63" /><circle cx="1560" cy="330" r="150" fill="#5f9a63" />
+      <path d="M700 230q22 -24 44 0q22 -24 44 0M900 120q16 -18 32 0q16 -18 32 0" stroke={INK} strokeWidth="7" strokeLinecap="round" fill="none" />
+      <path d="M800 900V600M1420 900V600" stroke="#5e3d25" strokeWidth="26" />
+      {[610, 690, 770].map((y) => <rect key={y} x="750" y={y} width="720" height="56" rx="12" fill="#a8743f" />)}
+      <g className="art-rise"><g transform="translate(910 460) scale(2)"><Boy mood="happy" /></g></g>
+    </svg>
+  );
+}
 /** What stands behind him on the intro page, another one every day. */
 export function Morningscape({ day }: { day: number }) {
   const k = (day - 1) % 5;
