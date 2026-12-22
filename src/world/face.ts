@@ -42,6 +42,11 @@ export function scaredFace() {
   face.add(oval('#14161C', 0, 0.406, 0.171, 0.072, 0.066));
   face.add(oval('#7C2F3C', 0, 0.389, 0.173, 0.046, 0.024));
   face.add(oval('#CFEBFF', 0.142, 0.515, 0.176, 0.026, 0.05));
+  // Smile, the same line upside down for a sad mouth, and warm cheeks. The game picks which ones show.
+  face.add(smile(0.172), smile(0.172));
+  face.children[8].scale.y = -1;
+  face.children[8].position.y = 0.8;
+  for (const side of [-1, 1]) face.add(oval('#F2788F', side * 0.112, 0.425, 0.17, 0.04, 0.024));
   return face;
 }
 
@@ -54,6 +59,14 @@ function cut(colour: string, z: number, points: [number, number][]) {
   mesh.position.z = z;
   mesh.renderOrder = 1 + Math.round(z * 1000);
   return mesh;
+}
+
+function smile(z: number) {
+  const arc = Array.from({ length: 9 }, (_, i) => (i / 8) * Math.PI);
+  return cut('#14161C', z, [
+    ...arc.map((a): [number, number] => [-Math.cos(a) * 0.056, 0.418 - Math.sin(a) * 0.046]),
+    ...arc.map((a): [number, number] => [Math.cos(a) * 0.04, 0.418 - Math.sin(a) * 0.022]),
+  ]);
 }
 
 /** Slanted hollow sockets, pinprick pupils and a long jagged mouth. */
@@ -78,11 +91,7 @@ export function ghostFace() {
     face.add(oval('#14161C', s * 0.062, 0.478, 0.174, 0.036, 0.046));
     face.add(oval('#FF9FB2', s * 0.106, 0.428, 0.172, 0.042, 0.026));
   }
-  const arc = Array.from({ length: 9 }, (_, i) => (i / 8) * Math.PI);
-  face.add(cut('#14161C', 0.175, [
-    ...arc.map((a): [number, number] => [-Math.cos(a) * 0.056, 0.418 - Math.sin(a) * 0.046]),
-    ...arc.map((a): [number, number] => [Math.cos(a) * 0.04, 0.418 - Math.sin(a) * 0.022]),
-  ]));
+  face.add(smile(0.175));
   face.children.slice(5).forEach((c) => { c.visible = false; });
   return face;
 }

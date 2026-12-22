@@ -146,6 +146,8 @@ All three ends lead to the reality replay. Restart takes under 2 seconds.
 | Reveal | 2 |
 
 - Each moment uses the same positions, but in bright daylight, from a high security-camera angle. Everyone is human, and the true sentences appear as subtitles.
+- Escape on the street opens the pause menu, and the whole street waits.
+- The hero's face shows the moment: a smile when calm or after a talk, a gasp near a ghost, a sad mouth after walking around somebody, panic at high anxiety.
 - The street starts in fog under a low sun. The air clears with every day and every ending found, and the colours come back with every ending.
 - A person the player talks to on several days looks less like a ghost each time, until the face is friendly.
 - After the moments, the results screen shows how the day ended, one quiet achievement, the faces met and the witnesses' group chat with 4 to 6 messages. Today saved lines are filled in from what really happened. AI writing them is **not built yet**, for example "bro jumped a bench because I said hi".

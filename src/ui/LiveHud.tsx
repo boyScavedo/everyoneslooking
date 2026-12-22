@@ -6,12 +6,12 @@ import { Hud } from './Hud';
 import { WorldHud } from './WorldHud';
 import type { HudState } from './hudState';
 import { FEED } from '../content/story';
-import { game, phone, pride, strangers, talk, text, togglePhone, view } from '../game/run';
+import { game, phone, pride, strangers, talk, text, togglePhone, view, pause } from '../game/run';
 import { useLive } from './useLive';
 
 // Prachi's HUD, fed by the real game.
 const NONE: HudState = { elapsed: 0, anxiety: 0, breath: 100, staying: null, player: { x: 0, z: 0 }, speaker: null };
-const walking = () => game.phase === 'street' || game.phase === 'stay' || game.phase === 'therapist';
+const walking = () => !pause.on && (game.phase === 'street' || game.phase === 'stay' || game.phase === 'therapist');
 
 /** Anxiety and the phone. Place over the canvas. */
 export function LiveHud() {

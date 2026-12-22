@@ -1,6 +1,6 @@
 'use client';
 
-import { door, game, replay, view, onGameEvent } from '../game/run';
+import { door, game, pause, replay, view, onGameEvent } from '../game/run';
 import { settings } from './settings';
 
 const MASTER = 0.7;
@@ -148,7 +148,7 @@ export function startSound(): () => void {
     if (closed) return;
     raf = requestAnimationFrame(frame);
     const p = view.player;
-    const ph = game.phase;
+    const ph = pause.on ? 'title' : game.phase;
     const day = ph === 'replay' || ph === 'results';
     const page = ph === 'title' || ph === 'results'; // a full page covers the street, so the street is silent
     if (day && out && (ph !== lastPhase || replay.index !== lastClip)) play('ui-click.mp3', 0.4, out.sfx);
