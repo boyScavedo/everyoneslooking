@@ -1,20 +1,13 @@
 'use client';
+import { GATE_LINES, QUIET, strangers } from '../content/story';
 import { createRun, step } from './sim/step';
 import { CLIP, pickMoments, writeChat } from './replay/replay';
-import type { ChatMessage, GameEvent, GameInput, GameState, Outcome, Progress, ReplayFrame, ReplayMoment, Stranger } from '../shared/types';
+import type { ChatMessage, GameEvent, GameInput, GameState, Outcome, Progress, ReplayFrame, ReplayMoment } from '../shared/types';
 
-export const strangers: Stranger[] = [
-  { id: 'sita', name: 'Sita', place: 'lane', modelId: 'character-female-a', kind: 'kind', lines: ['WHY ARE YOU HERE', 'why are you... here', 'you are here... early', "You're early, want tea?"] },
-  { id: 'ram', name: 'Ram', place: 'lane', modelId: 'character-male-b', kind: 'rude', lines: ['GET OUT OF MY WAY', 'get out... of my way', 'you are... in my way', 'Sorry, go ahead, I am rushing'] },
-  { id: 'bishnu', name: 'Bishnu', place: 'teaShop', modelId: 'character-male-c', kind: 'judge', lines: ['YOU LOOK WRONG', 'you look... wrong', 'you are... late', 'You look tired, sit down'] },
-  { id: 'gita', name: 'Gita', place: 'teaShop', modelId: 'character-female-b', kind: 'kind', lines: ['STAY AWAY FROM US', 'stay away... from us', 'you are... alone', 'Come, the tea is hot'] },
-  { id: 'hari', name: 'Hari', place: 'college', modelId: 'character-male-d', kind: 'rude', lines: ['NOBODY WANTS YOU', 'nobody... wants you', 'you are... not wanted', 'We saved you a seat'] },
-  { id: 'maya', name: 'Maya', place: 'college', modelId: 'character-female-c', kind: 'judge', lines: ['EVERYONE IS WATCHING', 'everyone... is watching', 'you are... seen', 'Everyone is just as nervous'] },
-  { id: 'suman', name: 'Suman', place: 'lane', modelId: 'character-male-e', kind: 'kind', lines: ['WHAT IS WRONG WITH YOU', 'what is... wrong', 'you are... fine', 'Take your time, we walk together'] },
-  { id: 'anita', name: 'Anita', place: 'teaShop', modelId: 'character-female-d', kind: 'judge', lines: ['DO NOT TOUCH ME', 'do not... touch', 'you are... close', 'I was scared too, first day'] },
-];
+export { strangers };
 
-const progress: Progress = { version: 1, facesMet: [], fledLastRun: [], skills: [], classArrivals: 0, day: 1 };
+/** last is how yesterday ended. Sita asks about it in the morning. */
+export const progress: Progress & { last: Outcome | null } = { version: 1, facesMet: [], fledLastRun: [], skills: [], classArrivals: 0, day: 1, last: null };
 
 export const game: GameState = createRun({ seed: Math.floor(Math.random() * 1e9), mode: 'story', strangers, progress });
 
@@ -46,12 +39,14 @@ function blend(k: number, dt: number): void {
 }
 
 /** The reality replay after a run. The HUD, camera and sound read this. midX is the middle of his path in the clip. */
-export const replay = { outcome: 'home' as Outcome, met: 0, faces: 0, moments: [] as ReplayMoment[], index: 0, time: 0, midX: 0, chat: [] as ChatMessage[] };
+export const replay = { outcome: 'home' as Outcome, met: 0, faces: 0, quiet: '', finale: false, moments: [] as ReplayMoment[], index: 0, time: 0, midX: 0, chat: [] as ChatMessage[] };
 let frames: ReplayFrame[] = [];
 let events: GameEvent[] = [];
 let sinceFrame = 0;
 let endT = 0; // seconds since the run ended
 const END_HOLD = 3;
+/** The morning at his door: open while he picks a thought. thought is the last pick. */
+export const door = { open: false, thought: 2 };
 
 function record(): void {
   const p = game.player;
@@ -62,19 +57,25 @@ function record(): void {
   });
 }
 
-const SAVE = 'everyones-looking';
+const SAVE = 'everyoneslooking:v1';
 function saveProgress(): void {
   const met = game.ghosts.filter((g) => g.mode === 'human').map((g) => g.strangerId);
+  const helped = game.therapistUsed;
+  replay.quiet = met.some((id) => progress.fledLastRun.includes(id)) ? QUIET.back
+    : game.outcome === 'class' ? QUIET.class : helped ? QUIET.help : met.length ? QUIET.stayed : QUIET.home;
   progress.facesMet = [...new Set([...progress.facesMet, ...met])];
   progress.fledLastRun = game.ghosts.filter((g) => g.mode === 'follow').map((g) => g.strangerId);
   if (game.outcome === 'class') progress.classArrivals += 1;
+  replay.finale = game.outcome === 'class' && progress.classArrivals === 3;
+  progress.last = game.outcome;
+  if (helped && !progress.skills.includes('longerBreath')) progress.skills.push('longerBreath');
   progress.day += 1;
   try { localStorage.setItem(SAVE, JSON.stringify(progress)); } catch { /* private window: this day is not kept */ }
 }
 function loadProgress(): void {
   try {
     const p = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as Progress | null;
-    if (p?.version === 1 && Array.isArray(p.facesMet) && Array.isArray(p.fledLastRun)) Object.assign(progress, p);
+    if (p?.version === 1 && Array.isArray(p.facesMet) && Array.isArray(p.fledLastRun) && Array.isArray(p.skills)) Object.assign(progress, p);
   } catch { /* unreadable save: start fresh */ }
 }
 
@@ -88,7 +89,7 @@ function startReplay(): void {
   replay.time = 0;
   replay.midX = game.player.x;
   game.staying = null;
-  game.ghosts.forEach((g) => { g.mode = 'human'; g.clarity = 3; g.size = 1; });
+  game.ghosts.forEach((g) => { g.mode = 'human'; g.clarity = 3; g.size = 1; }); // by daylight everybody is a person
   fx.trauma = fx.kick = fx.freeze = 0;
   if (!replay.moments.length) return showResults();
   game.phase = 'replay';
@@ -115,7 +116,7 @@ function pose(dt: number): void {
     g.x = a.ghosts[i].x + (b.ghosts[i].x - a.ghosts[i].x) * k;
     g.z = a.ghosts[i].z + (b.ghosts[i].z - a.ghosts[i].z) * k;
   });
-  replay.midX = (a.player.x === v.x && dt > 0) ? replay.midX : (frames[start].player.x + frames[Math.min(last, start + CLIP)].player.x) / 2;
+  replay.midX = (frames[start].player.x + frames[Math.min(last, start + CLIP)].player.x) / 2;
   game.anxiety = m.reason === 'revealed' ? 20 : 80; // his face still shows the fear
 }
 function playReplay(dt: number): void {
@@ -134,7 +135,7 @@ let acc = 0;
 
 declare global {
   interface Window {
-    __game?: { state: GameState; advance: (ms: number) => void; restart: () => void };
+    __game?: { state: GameState; advance: (ms: number) => void; restart: () => void; progress: Progress };
   }
 }
 
@@ -153,19 +154,38 @@ export function tick(dt: number): void {
   fx.trauma = Math.max(0, fx.trauma - dt * 1.4);
   fx.kick *= Math.exp(-6 * dt);
   if (fx.freeze > 0) { fx.freeze -= dt; return; }
-  if (game.phase === 'title') return;
+  if (game.phase === 'title' || game.phase === 'results') return;
+  if (game.phase === 'replay') return playReplay(dt);
+  if (game.phase === 'ended' && (endT += dt) > END_HOLD) return startReplay();
   acc += dt;
   while (acc >= STEP) {
     prev = spots();
-    step(game, readInput(), STEP).forEach(emit);
+    const live = game.phase !== 'ended';
+    const now = step(game, readInput(), STEP);
+    const over = live && (game.phase as string) === 'ended';
+    if (live && ((sinceFrame += STEP) >= 0.0999 || over)) { sinceFrame = 0; record(); }
+    events.push(...now);
+    now.forEach(emit);
+    if (over) saveProgress();
     acc -= STEP;
   }
   blend(acc / STEP, dt);
 }
 
-export function restart(): void {
-  Object.assign(game, createRun({ seed: Math.floor(Math.random() * 1e9), mode: game.mode, strangers, progress }));
+/** A new day at his door. With no thought given he keeps the last one and walks at once. */
+export function restart(thought = door.thought): void {
+  door.thought = thought;
+  door.open = false;
+  newDay();
   game.phase = 'street';
+}
+
+function newDay(): void {
+  strangers[strangers.length - 1].lines = GATE_LINES[Math.min(progress.classArrivals, GATE_LINES.length - 1)];
+  Object.assign(game, createRun({ seed: Math.floor(Math.random() * 1e9), mode: game.mode, strangers, progress, thought: door.thought }));
+  frames = [];
+  events = [];
+  sinceFrame = endT = 0;
   acc = 0;
   prev = spots();
   fx.trauma = 0;
@@ -178,8 +198,21 @@ function onKeyDown(e: KeyboardEvent): void {
   if (PREVENT.has(e.code)) e.preventDefault();
   keys.add(e.code);
   if (e.repeat) return;
-  if (game.phase === 'title' && (e.code === 'Enter' || e.code === 'Space')) game.phase = 'street';
-  else if (game.phase === 'ended' && (e.code === 'KeyR' || e.code === 'Enter')) restart();
+  const go = e.code === 'Enter' || e.code === 'Space';
+  const pick = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code.replace('Numpad', 'Digit'));
+  if (game.phase === 'title') {
+    if (door.open && pick >= 0) restart(pick);
+    else if (go) door.open = true;
+  } else if (game.phase === 'results') {
+    if (go) { newDay(); door.open = true; } // next morning
+    else if (e.code === 'KeyR') restart();
+  } else if (game.phase === 'replay') {
+    if (e.code === 'Space') showResults();
+    else if (e.code === 'KeyR') restart();
+  } else if (game.phase === 'ended') {
+    if (e.code === 'KeyR') restart();
+    else if (go && endT > 0.8) startReplay();
+  }
 }
 
 export function listen(): () => void {
@@ -187,6 +220,8 @@ export function listen(): () => void {
     keys.delete(e.code);
   };
   const onBlur = () => keys.clear();
+  loadProgress();
+  if (game.phase === 'title') newDay();
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
@@ -200,7 +235,8 @@ export function listen(): () => void {
         left -= d;
       }
     },
-    restart,
+    restart: () => restart(),
+    progress,
   };
   return () => {
     window.removeEventListener('keydown', onKeyDown);

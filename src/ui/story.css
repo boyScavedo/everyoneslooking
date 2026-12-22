@@ -1,0 +1,57 @@
+/* Story screens. Panels and type follow the HUD in r2-5-hud. */
+.st { position: absolute; inset: 0; pointer-events: none; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
+.st h1, .st h2, .st p { margin: 0; }
+.st-key { font: 700 15px/1 system-ui, sans-serif; display: inline-block; padding: 6px 10px; margin-right: 6px; border-radius: 8px; background: #fff; color: #0c1016; box-shadow: 0 3px 0 #8fa0ae; }
+.st-soft { opacity: 0.75; font-size: 16px; }
+
+.st-title h1 { position: absolute; top: 13%; width: 100%; text-align: center; font: 800 84px/1 var(--font-baloo), system-ui, sans-serif; text-shadow: 0 3px 24px rgba(12, 16, 22, 0.55); }
+.st-foot { position: absolute; bottom: 7%; left: 50%; transform: translateX(-50%); padding: 18px 28px; border-radius: 14px; background: rgba(12, 16, 22, 0.88); text-align: center; white-space: nowrap; }
+.st-go { font-size: 26px; font-weight: 700; }
+.st-keys { display: flex; gap: 22px; margin-top: 16px !important; font-size: 16px; }
+
+.st-dim { position: absolute; inset: 0; background: rgba(12, 16, 22, 0.62); animation: st-in 0.35s ease-out both; }
+.st-morning { display: flex; align-items: center; justify-content: center; gap: 48px; }
+.st-phone { width: 330px; min-height: 380px; box-sizing: border-box; padding: 20px 16px; border-radius: 28px; border: 4px solid #05070b; background: rgba(12, 16, 22, 0.94); }
+.st-phone header { text-align: center; font-size: 15px; color: #8fa0ae; margin-bottom: 14px; }
+.st-bubble { padding: 9px 14px; margin-bottom: 8px !important; border-radius: 14px 14px 14px 4px; background: #263040; font-size: 17px; line-height: 1.35; animation: st-up 0.35s ease-out both; }
+.st-bubble b { display: block; font-size: 13px; color: #ffc46b; }
+.st-thoughts { width: 440px; }
+.st-thoughts h2 { font-size: 24px; margin-bottom: 14px; }
+.st-thoughts button { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 12px; padding: 14px 16px; border: 2px solid transparent; border-radius: 14px; background: rgba(12, 16, 22, 0.92); color: #fff; font: inherit; text-align: left; transition: transform 0.15s ease-out, border-color 0.15s; }
+.st-thoughts button:hover, .st-thoughts button:focus-visible { border-color: #ffc46b; transform: translateX(6px); outline: none; }
+.st-thoughts b { display: block; font-size: 20px; }
+.st-thoughts small { font-size: 15px; color: #b9c6d2; }
+
+.st-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(5, 7, 11, 0) 45%, rgba(5, 7, 11, 0.9) 100%); transition: opacity 0.4s; }
+.st-place { position: absolute; top: 112px; left: 28px; max-width: 320px; text-shadow: 0 1px 10px rgba(5, 7, 11, 0.9); animation: st-pass 5s ease-out both; }
+.st-place b { display: block; font: 800 34px/1.1 var(--font-baloo), system-ui, sans-serif; }
+.st-place i { font-size: 18px; }
+.st-caption, .st-hint { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.st-caption { bottom: 104px; font-size: 22px; font-style: italic; text-shadow: 0 1px 10px #05070b, 0 0 3px #05070b; animation: st-pass 3s ease-out both; }
+.st-hint { bottom: 40px; padding: 10px 20px; border-radius: 12px; background: rgba(12, 16, 22, 0.88); font-size: 20px; font-weight: 700; }
+
+.st-ended { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; font-size: 20px; }
+.st-ended h2 { font: 800 56px/1.1 var(--font-baloo), system-ui, sans-serif; }
+
+.st-flash { position: absolute; inset: 0; background: #fff; animation: st-flash 0.5s ease-out both; }
+.st-rec { position: absolute; top: 26px; left: 28px; padding: 10px 16px; border-radius: 12px; background: rgba(12, 16, 22, 0.88); font-size: 18px; font-weight: 700; }
+.st-rec span { margin-left: 8px; font-weight: 400; color: #b9c6d2; }
+.st-words { position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%); min-width: 420px; padding: 16px 28px; border-radius: 14px; background: rgba(12, 16, 22, 0.88); text-align: center; }
+.st-words small { font-size: 18px; color: #b9c6d2; }
+.st-words p { margin-top: 6px; font-size: 28px; font-weight: 700; animation: st-up 0.35s ease-out both; }
+.st-skip { position: absolute; right: 28px; top: 30px; }
+
+.st-results { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 40px; animation: st-in 0.4s ease-out both; }
+.st-card { width: 460px; box-sizing: border-box; padding: 30px 32px; border-radius: 20px; background: rgba(12, 16, 22, 0.9); font-size: 18px; line-height: 1.4; }
+.st-card h2 { font: 800 40px/1.1 var(--font-baloo), system-ui, sans-serif; margin: 4px 0 12px; }
+.st-card small { font-size: 16px; color: #b9c6d2; }
+.st-quiet { padding-left: 14px; margin-bottom: 16px !important; border-left: 4px solid #ff2e7e; font-size: 22px; }
+.st-finale { font-size: 20px; margin-bottom: 8px !important; }
+.st-next { margin: 24px 0 12px !important; font-size: 20px; font-weight: 700; }
+
+@keyframes st-in { from { opacity: 0; } }
+@keyframes st-up { from { opacity: 0; transform: translateY(10px); } }
+@keyframes st-flash { to { opacity: 0; } }
+@keyframes st-pass { 0% { opacity: 0; } 8%, 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .st-flash { animation-duration: 0.01s; } .st-bubble, .st-words p { animation-name: st-in; } }
+@media (max-height: 640px) { .st-title h1 { font-size: 56px; } .st-phone { min-height: 0; } }
