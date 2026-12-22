@@ -1,4 +1,5 @@
 import type { HudState } from './hudState';
+import './phone.css';
 
 const PANEL = 'rgba(12, 16, 22, 0.88)';
 const FONT = 'system-ui, sans-serif';
@@ -9,8 +10,15 @@ export function timeLeft(elapsed: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-/** Screen HUD: the anxiety bar and the clock. Place over the canvas. */
-export function Hud({ view }: { view: HudState }) {
+interface Props {
+  view: HudState;
+  messages?: { key: number; from: string; text: string }[];
+  options?: readonly string[];
+  onPick?: (i: number) => void;
+}
+
+/** Screen HUD: the anxiety bar and the phone with the clock and the class group. Place over the canvas. */
+export function Hud({ view, messages = [], options, onPick }: Props) {
   const anxiety = Math.round(Math.min(100, Math.max(0, view.anxiety)));
   return (
     <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', fontFamily: FONT, color: '#fff' }}>
@@ -30,15 +38,20 @@ export function Hud({ view }: { view: HudState }) {
           <div style={{ width: `${anxiety}%`, height: '100%', background: '#E8EEF4' }} />
         </div>
       </div>
-      <div
-        style={{
-          position: 'absolute', right: 24, bottom: 24, width: 132, height: 200, borderRadius: 24,
-          border: '4px solid #05070B', background: PANEL, textAlign: 'center',
-        }}
-      >
-        <div style={{ width: 44, height: 12, borderRadius: 6, background: '#05070B', margin: '8px auto 28px' }} />
-        <div style={{ fontSize: 44, fontWeight: 300, fontVariantNumeric: 'tabular-nums' }}>{timeLeft(view.elapsed)}</div>
-        <div style={{ fontSize: 16 }}>until class</div>
+      <div className="ph">
+        <div className="ph-notch" />
+        <div className="ph-time"><b>{timeLeft(view.elapsed)}</b><span>until class</span></div>
+        <div className="ph-group">Class group</div>
+        <div className="ph-chat">
+          {messages.map((m) => (
+            <p key={m.key} className={m.from === 'You' ? 'ph-me' : undefined}>{m.from !== 'You' && <b>{m.from}</b>}{m.text}</p>
+          ))}
+        </div>
+        {options && (
+          <div className="ph-options">
+            {options.map((text, i) => <button key={text} type="button" onClick={() => onPick?.(i)}><kbd>{i + 1}</kbd>{text}</button>)}
+          </div>
+        )}
       </div>
     </div>
   );

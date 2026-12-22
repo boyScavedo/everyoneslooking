@@ -7,7 +7,7 @@
     "dev": "next dev -p 3456",
     "build": "next build",
     "start": "next start -p 3456",
-    "check": "tsc --noEmit && node --test \"src/game/**/*.test.mjs\""
+    "check": "tsc --noEmit && node --test \"src/**/*.test.mjs\""
   },
   "keywords": [],
   "author": "",

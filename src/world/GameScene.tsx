@@ -7,12 +7,13 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { fx, game, progress, replay, tick, view } from '../game/run';
+import { fx, game, progress, replay, talk, tick, view } from '../game/run';
 import { LiveWorldHud } from '../ui/LiveHud';
 import { hero, warmth } from './cold';
 import { COLOURS } from './look';
 import Town from './Town';
 import People from './People';
+import Extras from './Extras';
 import Effects from './Effects';
 const DIR = new THREE.Vector3(0, 5, 9).normalize();
 // The world of fear and the same street by daylight, for the replay.
@@ -70,7 +71,7 @@ function Rig({ level }: { level: number }) {
     warmth.value = day ? 1 : 0.08 + 0.05 * progress.facesMet.length;
     hero.value.set(view.player.x, 1, view.player.z);
     const fear = game.anxiety / 100;
-    const staying = game.phase === 'stay' || game.phase === 'therapist';
+    const staying = game.phase === 'stay' || game.phase === 'therapist' || talk.id !== null;
     const ended = game.phase === 'ended';
     const k = 1 - Math.exp(-6 * dt);
     // Look ahead in the walking direction, scaled by speed. Zero while staying, ended or on the title.
@@ -80,7 +81,8 @@ function Rig({ level }: { level: number }) {
     s.leadX += (Math.sin(h) * moving - s.leadX) * slow;
     s.leadZ += (Math.cos(h) * moving * 0.5 - s.leadZ) * slow;
     // In a stay, aim between the hero and the ghost being faced.
-    const gi = game.staying ? game.ghosts.findIndex((g) => g.strangerId === game.staying?.strangerId) : -1;
+    const who = game.staying?.strangerId ?? talk.id;
+    const gi = who ? game.ghosts.findIndex((g) => g.strangerId === who) : -1;
     const pair = staying && gi >= 0;
     const gx = pair ? view.ghosts[gi].x : view.player.x, gz = pair ? view.ghosts[gi].z : view.player.z;
     const mx = (view.player.x + gx) / 2, mz = (view.player.z + gz) / 2;
@@ -137,7 +139,7 @@ export default function GameScene() {
       <Clock />
       <PerformanceMonitor onDecline={() => setLevel((l) => Math.min(2, l + 1))} />
       <color attach="background" args={[COLOURS.fog]} /><fog attach="fog" args={[COLOURS.fog, 11, 48]} />
-      <Suspense fallback={null}><Town /><People /><Effects /></Suspense><LiveWorldHud /><Rig level={level} />
+      <Suspense fallback={null}><Town /><People /><Extras /><Effects /></Suspense><LiveWorldHud /><Rig level={level} />
     </Canvas>
   );
 }
