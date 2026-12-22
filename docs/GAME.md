@@ -2,7 +2,7 @@
 
 This file holds the rules of Everyone's Looking. Role 1 (gameplay lead) owns it. Other files link here instead of repeating rules.
 
-The numbers in this file are starting values, tuned at the 15:30 gate. Code reads them from `src/shared/constants.ts` once that file exists (after task R1-1).
+The numbers in this file are the ones in the code: `src/game/sim/step.ts` for the rules and `src/game/sim/map.ts` for the map. Change both together. Parts that are planned but not built are marked **not built yet**.
 
 ## Pitch
 
@@ -26,21 +26,24 @@ The player walks to class while anxiety and the clock press on him.
 ## View and controls
 
 - View: 2.5D. A real 3D street, with a camera at a fixed angle that follows him. The player never controls the camera.
-- Controls: WASD or arrow keys to walk, Shift to run, Space to stay and breathe. Space also enters the therapist's door. Nothing else.
+- Controls while walking: WASD or arrow keys to walk, Shift to run, Space to stay and breathe. Space also knocks at the therapist's door.
+- Around the walk: Enter or Space starts the morning, 1, 2 or 3 picks a thought, Space skips the replay, Enter opens the next morning, R walks again at once, M mutes the sound.
 - One run takes about 3 minutes. The clock shows ten minutes and runs for 180 real seconds.
 
 ## Street
 
-The street runs straight along +X. It is 120 m long and 8 m wide (z from -4 to 4).
+The way to class runs along +X. It is a walking street with no cars: 120 m long and 14.8 m wide (z from -7.4 to 7.4). Cars drive on a road behind the park.
 
-| Part | From x | To x |
-|---|---|---|
-| Lane | 0 | 40 |
-| Tea shop | 40 | 80 |
-| College | 80 | 120 |
+| Part | `Place` in code | From x | To x | What stands there |
+|---|---|---|---|---|
+| The park | `lane` | 0 | 40 | Trees, a fountain, benches |
+| The tea yard | `teaShop` | 40 | 80 | Tables with parasols, a tea cart, string lights |
+| The college | `college` | 80 | 120 | Trees, benches, a notice board, the hall |
 
-- The class gate is at x = 118.
-- The therapist's door is at x = 60, z = -4. A warm lit window is visible through the fog.
+- Nobody walks through trees, tables, benches or the fountain. The list is `SOLIDS` in `map.ts`. The middle of the way is always free.
+- Things on the camera side are low, so nothing hides him.
+- The college wall has one opening, 4.6 m wide. The gate stranger stands in it at x = 117, and class is at x = 118.
+- The therapist's door is at x = 60, z = -7.6. A warm lit window is visible through the fog.
 - There are 8 strangers per run: 7 on the street and 1 at the gate.
 
 ## Movement
@@ -54,12 +57,14 @@ The street runs straight along +X. It is 120 m long and 8 m wide (z from -4 to 4
 | Breath restore while walking or standing | 10 per second |
 | Running at 0 breath | Not allowed until breath is back to 20 |
 
+Speed eases in and out, so he never starts or stops with a jerk.
+
 ## Ghosts
 
 Ghost modes:
 
 - `drift`: wanders.
-- `approach`: within 9 m it comes to him at 1.6 m/s.
+- `approach`: within 10 m it comes to him at 2 m/s and stops 1.4 m away.
 - `stay`: an encounter is running.
 - `follow`: he fled from it.
 - `human`: he faced it.
@@ -69,7 +74,8 @@ Anxiety and flee numbers:
 | Rule | Starting number |
 |---|---|
 | Anxiety from a ghost within 5 m | Up to 6 per second, more when nearer, times the ghost's size |
-| Ghost size at the start | 1 |
+| Anxiety with no ghost within 5 m | Falls by 1.5 per second |
+| Ghost size at the start | 1. For someone he ran from yesterday 1.35, for someone he has met 0.85 |
 | Flee | He was within 5 m of a ghost and gets more than 7 m away while running |
 | Anxiety drop on flee | 15 at once |
 | Ghost growth on flee | 0.35 per flee, max size 2 |
@@ -86,7 +92,7 @@ The gate stranger cannot be avoided. It starts at size 1 + 0.25 for each ghost f
 
 - Press Space within 2.2 m of a ghost with breath 30 or more. Movement stops. Other ghosts keep moving.
 - A breath cycle has three breaths. Hold Space for 2.0 s (the ring grows), then release for 2.0 s (the ring shrinks).
-- A release within 0.35 s of the full ring is a good breath.
+- A release within 0.35 s before or after the full ring is a good breath. A short tap counts as nothing.
 
 | Breath result | Effect |
 |---|---|
@@ -94,7 +100,8 @@ The gate stranger cannot be avoided. It starts at size 1 + 0.25 for each ghost f
 | Missed breath | Anxiety +12 times ghost size. Nothing clears. Try again. |
 | Three good breaths | The true sentence is heard. The ghost becomes a person for good. Anxiety -25. Colour returns in a 10 m circle. |
 
-- Walking away in the middle of a breath cycle counts as a flee.
+- Walking away for 0.3 s in the middle of a breath cycle counts as a flee.
+- The ghost he is facing adds no anxiety by being near. The others do.
 - Followers within 5 m still raise anxiety while he stays.
 - 2 of the 8 strangers are really rude. Facing them still counts: anxiety -10 instead of -25, and his thought is "That was it? I'm still here." The game never promises that everyone is nice.
 
@@ -102,7 +109,7 @@ The gate stranger cannot be avoided. It starts at size 1 + 0.25 for each ghost f
 
 - The therapist is the only person who is never a ghost.
 - One visit per run: anxiety -40, breath full. The visit costs 15 s of the clock.
-- The first three visits each teach one lasting skill, in this order:
+- The first visit teaches Longer breath. The other two skills are **not built yet**. The planned order:
   1. Longer breath: the good window grows from 0.35 s to 0.5 s.
   2. Steady heart: anxiety from nearby ghosts is multiplied by 0.8.
   3. Clear ears: the first part of the sentence is already true.
@@ -113,7 +120,7 @@ The gate stranger cannot be avoided. It starts at size 1 + 0.25 for each ghost f
 
 | Outcome | What happens |
 |---|---|
-| `class` | He faces the gate stranger and walks in. |
+| `class` | He faces Sita at the gate and walks in. |
 | `home` | Anxiety reaches 100. He goes home. The words die, dead and death are never used in the game. |
 | `late` | The clock runs out. |
 
@@ -134,18 +141,36 @@ All three ends lead to the reality replay. Restart takes under 2 seconds.
 - If fewer moments exist, show fewer.
 - Each moment uses the same positions, but in bright daylight, from a high security-camera angle. Everyone is human, and the true sentences appear as subtitles.
 - Space skips the replay.
-- After the moments, the witnesses' group chat shows 4 to 6 messages. AI writes them from what really happened, for example "bro jumped a bench because I said hi".
+- After the moments, the results screen shows how the day ended, one quiet achievement, the faces met and the witnesses' group chat with 4 to 6 messages. Today saved lines are filled in from what really happened. AI writing them is **not built yet**, for example "bro jumped a bench because I said hi".
 
 ## Coming back
 
-- Faces met: 24 regulars in total, shown as "Faces met 7/24". A face stays human and greets him on later days. Colour circles stay too.
-- Yesterday's ghosts: anyone he fled from is on the street again next run, starting at size 1.35.
-- Story mode: play days until he has reached class 3 times. The next gate stranger is the judge.
-- Daily mode: one street a day, the same for everybody, seeded by the UTC date. Daily uses saved lines only, so everybody really gets the same street. AI writes only the group chat.
+- Faces met: 8 people on the street. 24 regulars are **not built yet**. Someone he has met is a ghost again in the morning, but a smaller one, and the first part of the sentence is already true. That is one breath less.
+- Every face met makes the whole street a little less grey from the start.
+- Yesterday's ghosts: anyone he fled from starts at size 1.35 the next day.
+- Story: the third time he reaches class is the ending.
+- Progress is saved in the browser only, under `everyoneslooking:v1`.
+- Daily mode, **not built yet**: one street a day, the same for everybody, seeded by the UTC date. Daily uses saved lines only, so everybody really gets the same street. AI writes only the group chat.
 
 ## Ending
 
-The last ghost stands at a hackathon table and says "WHY ARE YOU EVEN HERE?" After three breaths it says "So, what did you make?" He turns his laptop around, and it shows this game's title screen. The camera comes down to eye level for the first time.
+On the third arrival Sita says "WHY ARE YOU EVEN HERE?!" at the gate. After three breaths it is "You're here! So, what did you make?" The results screen then ends the story: "You turn the laptop around. It shows this game. Nobody was looking. One person was waiting." The hackathon table and the camera at eye level are **not built yet**.
+
+## The story
+
+He has not been to class since the first day. Sita sat in front of him that day, and she keeps a seat for him. All words are in `src/content/story.ts`.
+
+- **Morning.** Each day starts at his door with messages from Sita. She remembers how yesterday ended, whom he ran from and whom he met.
+- **Inner voice.** At the door he picks one of three thoughts. None is the right one:
+
+| Key | Thought | Helps | Costs |
+|---|---|---|---|
+| 1 | "Everyone will stare." | Running drains 14 breath per second, not 20 | Starts at anxiety 20 |
+| 2 | "Head down. Don't look up." | Ghosts notice him at 7.5 m, not 10 m | The good breath window is 0.10 s shorter |
+| 3 | "I'm scared. I'm going anyway." | The good breath window is 0.15 s longer | Starts at anxiety 10 |
+
+- **The gate.** The gate stranger is always Sita. The person he fears most is the one who waits for him. Her line changes with the number of times he reached class.
+- **Quiet achievements.** The results screen shows one small true line and never a score, for example "You went back to someone you ran from." or "You also went outside today."
 
 ## Scope
 
@@ -174,7 +199,7 @@ Seven beats. Each one lists what the player sees, what the player does, and what
 | Beat | Player sees | Player does | Game answers |
 |---|---|---|---|
 | 1. First 10 seconds | Blue-grey fog, the pink shirt, the clock | Walks from the start | The street is grey, and his shirt is the only colour. The clock runs. |
-| 2. First ghost | A figure that comes toward him | Notices it, keeps walking | The ghost approaches within 9 m. Anxiety rises. The sentence appears above the ghost. |
+| 2. First ghost | A figure that comes toward him | Notices it, keeps walking | The ghost approaches within 10 m. Anxiety rises. The sentence appears above the ghost. |
 | 3. First run | The ghost behind him, the breath ring | Holds Shift and runs | Breath drains. If he gets more than 7 m away, the flee counts: anxiety drops 15, and the ghost follows him. |
 | 4. First stay | The ghost in front, the ring for Space | Stands within 2.2 m and presses Space | Movement stops. The ring fills and empties. A good breath makes one more part of the sentence true. |
 | 5. Therapist | A warm lit window and a door at x = 60 | Walks to the door and presses Space | Anxiety -40, breath full, 15 s of the clock is used. The first visit teaches Longer breath. |
@@ -188,16 +213,14 @@ The `Phase` value in `GameState` moves between these states. The transitions are
 ```mermaid
 stateDiagram-v2
   [*] --> title
-  title --> street: start run
+  title --> street: morning at the door, pick a thought
   street --> stay: Space near ghost, breath 30 or more
   stay --> street: breathing ends
-  street --> therapist: Space at the therapist's door
-  therapist --> street: visit ends
   street --> ended: outcome reached
   stay --> ended: outcome reached
   ended --> replay: run recorded
   replay --> results: moments shown
-  results --> street: restart
-  results --> title: back to menu
+  results --> street: R walks again
+  results --> title: next morning
 ```
 

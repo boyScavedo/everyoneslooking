@@ -28,7 +28,7 @@ gitGraph
 
 - A branch lives at most 60 minutes. Too big? Merge the working half.
 - Before a pull request: fetch, rebase on `origin/dev`, run `pnpm check`. After a rebase of your own feature branch, push with `--force-with-lease`, never on dev or main.
-- `pnpm check` = typecheck, lint, vitest. Role 1 adds it with the app skeleton (task R1-1), plus a GitHub action that runs it on pull requests.
+- `pnpm check` = typecheck and unit tests. A GitHub action that runs it on pull requests is still open (task R1-1).
 - Pull request: what changed, how to see it, a screenshot for visual work. Role 1 merges. If role 1 is busy for more than 10 minutes, any teammate may merge a green one that touches only its owner's folders.
 - Commits: Conventional Commits, for example `feat(game): add breathing window`. No AI tool is listed as an author: no Co-Authored-By line in commits and no 'Generated with' line in pull requests.
 - Only edit your own folders. Need something elsewhere: ask the owner, do not patch it.

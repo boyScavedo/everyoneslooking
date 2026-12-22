@@ -12,7 +12,7 @@ Owner: to be filled in
 
 ## Folders
 
-- `src/game/` (`sim/`, `replay/`, `input/`, `store.ts`)
+- `src/game/` (`sim/`, `replay/`, `run.ts`)
 - `app/page.tsx`, `app/layout.tsx`
 - Config files and `.github/`
 
@@ -38,9 +38,9 @@ Tick a box only when the done-when check is met. One task per session.
 
 - [ ] R1-1 App skeleton with pinned versions, folders, src/shared from the contract, pnpm check, GitHub action, env variable example. Done when: a fresh clone runs with pnpm install and pnpm dev, and pnpm check passes.
 - [ ] R1-2 Vercel project: main is production, dev is preview. Done when: both links open.
-- [ ] R1-3 Movement, breath, street limits, grey shapes, follow camera placeholder. Done when: he walks from x 0 to 118.
-- [ ] R1-4 Ghost modes, anxiety, flee and followers. Done when: tests cover flee, growth and the gate size.
-- [ ] R1-5 Staying and the breathing window. Done when: tests cover good, missed and three good breaths.
-- [ ] R1-6 Three ends, restart, therapist, skills, Progress in localStorage. Done when: scripted runs reach class, home and late, and a run that only sprints does not reach class.
-- [ ] R1-7 Recording and pickMoments. Done when: a test gets the same moments from the same seed and inputs.
+- [x] R1-3 Movement, breath, street limits, grey shapes, follow camera placeholder. Done when: he walks from x 0 to 118.
+- [x] R1-4 Ghost modes, anxiety, flee and followers. Done when: tests cover flee, growth and the gate size.
+- [x] R1-5 Staying and the breathing window. Done when: tests cover good, missed and three good breaths.
+- [x] R1-6 Three ends, restart, therapist, skills, Progress in localStorage. Done when: scripted runs reach class, home and late, and a run that only sprints does not reach class.
+- [x] R1-7 Recording and pickMoments. Done when: a test gets the same moments from the same seed and inputs.
 - [ ] R1-8 Daily seed, story day count, judge at the gate. Done when: tests show the same UTC date gives the same Daily street, and the judge stands at the gate after 3 class arrivals.
