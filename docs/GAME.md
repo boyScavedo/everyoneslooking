@@ -100,13 +100,13 @@ The phone shows the time left and the class group. Most messages have nothing to
 
 - Press Space within 2.2 m of a ghost. Movement stops, the talk opens and the street waits.
 - Every reply costs 4 s of the clock and makes one more part of the sentence true.
-- Mostly honest, mostly light or mostly short replies (60 %) lead to their own endings.
+- Mostly honest, mostly light or mostly cold replies (60 %) lead to their own endings.
 
 | Reply | Effect |
 |---|---|
-| Honest | Anxiety +8 times ghost size now, 10 more relief at the end |
-| Light | Anxiety +3 times ghost size now, 5 more relief at the end |
-| Short | Costs nothing, adds nothing. After any third reply the ghost is a person for good: anxiety -8 (rude -3) and the extra relief. Colour returns in a 10 m circle. |
+| Honest | Anxiety -4 |
+| Light | Anxiety -2 |
+| Cold | Anxiety +12 times ghost size. After any third reply the ghost is a person for good: anxiety -6 (rude -3), or no relief after two cold replies. Colour returns in a 10 m circle. |
 
 - Walking out in the middle of a talk counts as avoiding.
 - The ghost he is facing adds no anxiety by being near. The others do.
@@ -175,8 +175,8 @@ He has not been to class since the first day. Sita sat in front of him that day,
 | Key | Thought | Helps | Costs |
 |---|---|---|---|
 | 1 | "Everyone will stare." | Running drains 14 breath per second, not 20 | Starts at anxiety 20 |
-| 2 | "Head down. Don't look up." | Ghosts notice him at 7.5 m, not 10 m | Honest replies cost 11, not 8 |
-| 3 | "I'm scared. I'm going anyway." | Honest replies cost 5, not 8 | Starts at anxiety 10 |
+| 2 | "Head down. Don't look up." | Ghosts notice him at 7.5 m, not 10 m | Honest replies calm him by 2, not 4 |
+| 3 | "I'm scared. I'm going anyway." | Honest replies calm him by 6, not 4 | Starts at anxiety 10 |
 
 - **The gate.** The gate stranger is always Sita. The person he fears most is the one who waits for him. Her line changes with the number of times he reached class.
 - **Quiet achievements.** The results screen shows one small true line and never a score, for example "You went back to someone you ran from." or "You also went outside today."
