@@ -6,14 +6,14 @@ import { createRun, step } from '../sim/step.ts';
 const strangers = ['a', 'b', 'c', 'd'].map((id, i) => ({ id, name: id.toUpperCase(), place: 'lane', modelId: '', kind: i ? 'rude' : 'kind', lines: ['', '', '', 'hi'] }));
 const frames = Array.from({ length: 600 }, (_, i) => ({ t: i / 10, player: { x: i / 10, z: 0, heading: 0, running: false }, ghosts: [{ strangerId: 'd', x: 60, z: 0, heading: 0 }, { strangerId: 'c', x: 5, z: 0, heading: 0 }] }));
 
-test('at most 3 moments, best scores win, in time order, no overlap', () => {
+test('one moment for everybody he met, a talk before a walk around, in time order', () => {
   const ev = [
     { t: 5, type: 'revealed', strangerId: 'b' }, { t: 20, type: 'fled', strangerId: 'a' }, { t: 21, type: 'fled', strangerId: 'c' },
     { t: 35, type: 'fled', strangerId: 'b' }, { t: 59.9, type: 'ended', outcome: 'home' },
   ];
   const m = pickMoments(frames, ev, strangers);
-  assert.deepEqual(m.map((x) => [x.reason, x.strangerId]), [['fled', 'a'], ['fled', 'b'], ['home', 'd']]);
-  for (let i = 1; i < m.length; i++) assert.ok(m[i].from >= m[i - 1].to);
+  assert.deepEqual(m.map((x) => [x.reason, x.strangerId]), [['revealed', 'b'], ['fled', 'a'], ['fled', 'c'], ['home', 'd']]);
+  for (let i = 1; i < m.length; i++) assert.ok(m[i].from >= m[i - 1].from);
 });
 test('the same seed and inputs give the same moments', () => {
   const people = Array.from({ length: 8 }, (_, i) => ({ ...strangers[0], id: 's' + i }));

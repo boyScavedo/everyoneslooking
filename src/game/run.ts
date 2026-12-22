@@ -11,7 +11,9 @@ import type { ChatMessage, GameEvent, GameInput, GameState, Outcome, Progress, R
 export { strangers };
 
 /** last is how yesterday ended. Sita asks about it in the morning. */
-export const progress: Progress & { last: Outcome | null } = { version: 1, facesMet: [], fledLastRun: [], skills: [], classArrivals: 0, day: 1, last: null };
+export const progress: Progress & { last: Outcome | null; talks: Record<string, number> } = { version: 1, facesMet: [], fledLastRun: [], skills: [], classArrivals: 0, day: 1, last: null, talks: {} };
+/** How well he knows somebody, 0 to 1: every day they talk makes the next ghost of them less scary. */
+export const bond = (id: string): number => [0, 0.35, 0.6, 0.85, 1][Math.min(4, progress.talks[id] ?? 0)];
 
 export const game: GameState = createRun({ seed: Math.floor(Math.random() * 1e9), mode: 'story', strangers, progress });
 
@@ -48,7 +50,7 @@ let frames: ReplayFrame[] = [];
 let events: GameEvent[] = [];
 let sinceFrame = 0;
 let endT = 0; // seconds since the run ended
-const END_HOLD = 3;
+const END_HOLD = 7;
 /** The morning at his door: open while he picks a thought. thought is the last pick. */
 export const door = { open: false, thought: 2, intro: -1, lines: [] as Line[], page: '' as '' | 'book' | 'settings' };
 /** Play on the menu. The first morning starts with the introduction. */
@@ -84,6 +86,8 @@ function discover(id: string): void {
 export const talk = { id: null as string | null, lines: TALKS.ram as Talk, live: false, round: 0, you: '', heard: '', order: [0, 1, 2], time: 0 };
 /** What he said in this run: honest, light, short. */
 let said = [0, 0, 0];
+/** What he and each person said to each other in this run. */
+export const spoken: Record<string, { you: string; heard: string }[]> = {};
 const mix = () => [0, 1, 2].sort(() => Math.random() - 0.5);
 let written = new Map<string, Talk>(); // talks the AI made during this run
 let asked = '';
@@ -112,6 +116,7 @@ export function say(pick: number): void {
   const kind = talk.order[pick], { replies, answers } = talk.lines.rounds[talk.round];
   Object.assign(talk, { you: replies[kind], heard: answers[kind], round: talk.round + 1, order: mix(), time: 0 });
   said[kind] += 1;
+  (spoken[talk.id] ??= []).push({ you: talk.you, heard: talk.heard });
   happened(answer(game, kind));
 }
 /** Closes a finished talk, or walks out of an open one. */
@@ -177,6 +182,7 @@ function saveProgress(): void {
   const x = game.player.x;
   replay.quiet = quiet({ outcome: game.outcome ?? 'home', met: met.map(nameOf), back: back && nameOf(back), helped, place: x < 40 ? 'lane' : x < 80 ? 'teaShop' : 'college' });
   progress.facesMet = [...new Set([...progress.facesMet, ...met])];
+  for (const id of met) progress.talks[id] = (progress.talks[id] ?? 0) + 1;
   progress.fledLastRun = game.ghosts.filter((g) => g.mode === 'follow').map((g) => g.strangerId);
   if (game.outcome === 'class') progress.classArrivals += 1;
   replay.finale = game.outcome === 'class' && progress.classArrivals === 3;
@@ -196,13 +202,17 @@ function saveProgress(): void {
 function loadProgress(): void {
   try {
     const p = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as Progress | null;
-    if (p?.version === 1 && Array.isArray(p.facesMet) && Array.isArray(p.fledLastRun) && Array.isArray(p.skills)) Object.assign(progress, p);
+    if (p?.version === 1 && Array.isArray(p.facesMet) && Array.isArray(p.fledLastRun) && Array.isArray(p.skills)) {
+      Object.assign(progress, p);
+      if (!progress.talks || typeof progress.talks !== 'object') progress.talks = {};
+      for (const id of progress.facesMet) progress.talks[id] ||= 1; // saves from before talks were counted
+    }
     const f = JSON.parse(localStorage.getItem(FOUND) ?? '[]') as string[];
     if (Array.isArray(f)) found.splice(0, found.length, ...f);
   } catch { /* unreadable save: start fresh */ }
 }
 
-function startReplay(): void {
+export function startReplay(): void {
   replay.outcome = game.outcome ?? 'home';
   replay.met = game.ghosts.filter((g) => g.mode === 'human').length;
   replay.faces = progress.facesMet.length;
@@ -218,7 +228,7 @@ function startReplay(): void {
   game.phase = 'replay';
   pose(0);
 }
-function showResults(): void {
+export function showResults(): void {
   game.phase = 'results';
   game.anxiety = 0;
   game.player.running = false;
@@ -228,7 +238,7 @@ function showResults(): void {
 function pose(dt: number): void {
   const m = replay.moments[replay.index], last = frames.length - 1;
   const start = frames.findIndex((x) => x.t >= m.from);
-  const f = Math.min(last, start + replay.time * 10);
+  const f = Math.min(last, start + Math.min(CLIP, replay.time * 10));
   const a = frames[Math.floor(f)], b = frames[Math.min(last, Math.floor(f) + 1)], k = f % 1;
   const v = view.player, ox = v.x, oz = v.z;
   Object.assign(game.player, a.player);
@@ -244,7 +254,11 @@ function pose(dt: number): void {
 }
 function playReplay(dt: number): void {
   replay.time += dt;
-  if (replay.time * 10 < CLIP) return pose(dt);
+  // A talk stays longer on the screen, there is more to read.
+  if (replay.time < CLIP / 10 + (spoken[replay.moments[replay.index].strangerId ?? '']?.length ?? 0)) return pose(dt);
+  nextMoment();
+}
+export function nextMoment(): void {
   if (replay.index + 1 >= replay.moments.length) return showResults();
   replay.index += 1;
   replay.time = 0;
@@ -322,6 +336,7 @@ function newDay(): void {
   crowdReset();
   corners.clear();
   said = [0, 0, 0];
+  for (const id of Object.keys(spoken)) delete spoken[id];
   feedAt = 0;
   later = null;
   written = new Map();
@@ -357,7 +372,8 @@ function onKeyDown(e: KeyboardEvent): void {
     else if (e.code === 'KeyR') restart();
     else if (e.code === 'Escape') toMenu();
   } else if (game.phase === 'replay') {
-    if (e.code === 'Space') showResults();
+    if (go) nextMoment();
+    else if (e.code === 'Escape') showResults();
     else if (e.code === 'KeyR') restart();
   } else if (game.phase === 'ended') {
     if (e.code === 'KeyR') restart();
@@ -371,7 +387,7 @@ function onKeyDown(e: KeyboardEvent): void {
 /** Settings, erase everything: back to the first morning. */
 export function forget(): void {
   try { localStorage.removeItem(SAVE); localStorage.removeItem(FOUND); } catch { /* private window */ }
-  Object.assign(progress, { facesMet: [], fledLastRun: [], skills: [], classArrivals: 0, day: 1, last: null });
+  Object.assign(progress, { facesMet: [], fledLastRun: [], skills: [], classArrivals: 0, day: 1, last: null, talks: {} });
   found.length = 0;
   newDay();
 }

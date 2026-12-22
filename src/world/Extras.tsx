@@ -2,7 +2,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { game, view } from '../game/run';
+import { found, game, view } from '../game/run';
 import { crowd } from '../game/crowd';
 import { corner } from '../game/sim/step';
 import { QUIET, pushOut } from '../game/sim/map';
@@ -123,6 +123,7 @@ function useExtra(index: number) {
   const wasDay = useRef<boolean | null>(null);
   return { ...model, dress: () => {
     const day = game.phase === 'replay' || game.phase === 'results' || crowd.greeted.has(index)
+      || ((index * 7) % PLANS.length) / PLANS.length < (found.length - 2) / 12 // with every ending more of them keep their colours
       || view.ghosts.some((g, i) => game.ghosts[i].mode === 'human' && Math.hypot(g.x - bodies[index].x, g.z - bodies[index].z) < 8.5); // where the street has its colour back, so do they
     if (day !== wasDay.current) paint((wasDay.current = day));
   } };

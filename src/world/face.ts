@@ -73,5 +73,16 @@ export function ghostFace() {
       [0.068, 0.33], [0.035, 0.358], [0.008, 0.29], [-0.026, 0.352], [-0.06, 0.32],
     ]),
   );
+  // The face of somebody he knows, hidden at first: round eyes, warm cheeks and a smile.
+  for (const s of [-1, 1]) {
+    face.add(oval('#14161C', s * 0.062, 0.478, 0.174, 0.036, 0.046));
+    face.add(oval('#FF9FB2', s * 0.106, 0.428, 0.172, 0.042, 0.026));
+  }
+  const arc = Array.from({ length: 9 }, (_, i) => (i / 8) * Math.PI);
+  face.add(cut('#14161C', 0.175, [
+    ...arc.map((a): [number, number] => [-Math.cos(a) * 0.056, 0.418 - Math.sin(a) * 0.046]),
+    ...arc.map((a): [number, number] => [Math.cos(a) * 0.04, 0.418 - Math.sin(a) * 0.022]),
+  ]));
+  face.children.slice(5).forEach((c) => { c.visible = false; });
   return face;
 }

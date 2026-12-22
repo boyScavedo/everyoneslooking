@@ -107,7 +107,7 @@ export const CAPTIONS = {
 
 export const ENDINGS: Record<Outcome, string> = {
   class: 'You made it to class.',
-  home: 'You went home.',
+  home: 'You gave up and went home.',
   late: 'Class started without you.',
 };
 

@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CAPTIONS, ENDINGS, ENDING_LIST, FINALE, PLACES, SECRETS, THOUGHTS, morning, type Found } from '../content/story';
-import { begin, door, endTalk, forget, found, game, nextIntro, nextMorning, onGameEvent, pride, progress, replay, restart, say as reply, strangers, talk, toMenu } from '../game/run';
+import { begin, door, endTalk, forget, found, game, nextIntro, nextMorning, onGameEvent, pride, progress, replay, restart, say as reply, nextMoment, showResults, spoken, startReplay, strangers, talk, toMenu } from '../game/run';
 import { crowd } from '../game/crowd';
 import { DOOR } from '../game/sim/map';
 import { corner } from '../game/sim/step';
 import { Chat } from './Phone';
 import { music, toggleMusic } from './sound';
-import { Crowd, Eyes, Morningscape, Picture, Portrait, type Mood } from './Art';
+import { Crowd, Eyes, Leaving, Morningscape, Picture, Portrait, type Mood } from './Art';
 import { change, settings } from './settings';
 import type { Place } from '../shared/types';
 import { useLive } from './useLive';
@@ -168,7 +168,7 @@ function Walking() {
   useEffect(() => { if (live.tense) say(CAPTIONS.tense); }, [live.tense]);
   return (
     <>
-      <div className={'st-vignette' + (live.fear > 0.3 ? ' st-beat' : '')} style={{ opacity: live.fear * 0.9 }} />
+      <div className={'st-vignette' + (live.fear > 0.3 ? ' st-beat' : '')} style={{ opacity: live.fear * 0.55 }} />
       {title.kind === 'pride' ? <div key="proud" className="st-glow"><Eyes level={1} proud /></div> : <Eyes level={live.talking ? 0 : live.fear} />}
       {title.text && !live.talking && <p key={title.kind} className={'st-title st-' + title.kind}>{title.text}</p>}
       <div key={live.place} className="st-place"><b>{PLACES[live.place].name}</b><i>{PLACES[live.place].thought}</i></div>
@@ -181,11 +181,13 @@ function Walking() {
 }
 
 function Ended() {
+  const outcome = game.outcome ?? 'home';
   return (
-    <section className="st-dim st-ended">
-      <h2>{ENDINGS[game.outcome ?? 'home']}</h2>
-      <p><Key>Space</Key> See what really happened</p>
-      <p className="st-soft"><Key>R</Key> Try again</p>
+    <section className={'st-end st-end-' + outcome}>
+      <Leaving outcome={outcome} />
+      <h2>{ENDINGS[outcome]}</h2>
+      <button type="button" onClick={(e) => { e.currentTarget.blur(); startReplay(); }}><Key>Space</Key>See what really happened</button>
+      <button type="button" className="st-again" onClick={(e) => { e.currentTarget.blur(); restart(); }}><Key>R</Key>Try again</button>
     </section>
   );
 }
@@ -196,17 +198,24 @@ function Replay() {
   const moment = replay.moments[index];
   const who = strangers.find((s) => s.id === moment?.strangerId);
   if (!moment) return null;
+  const stayed = moment.reason === 'revealed';
   return (
     <>
       <div key={index} className="st-flash" />
-      <p className="st-rec">What really happened <span>{index + 1} of {replay.moments.length}</span></p>
+      <div className="st-frame" />
+      <p className="st-rec">What really happened<i aria-label={`${index + 1} of ${replay.moments.length}`}>{replay.moments.map((_, n) => <s key={n} className={n <= index ? 'st-on' : undefined} />)}</i></p>
       {who && (
         <div key={'words' + index} className="st-words">
-          {moment.reason === 'revealed' ? <small>He stayed. {who.name} said:</small> : <small>He heard: <s>{who.lines[0]}</s></small>}
-          {(late || moment.reason === 'revealed') && <p>{moment.reason !== 'revealed' && who.name + ': '}{who.lines[3]}</p>}
+          <small>{stayed ? 'You stopped for' : 'You walked around'} <b>{who.name}</b></small>
+          <p className="st-was">You heard: <s>{who.lines[0]}</s></p>
+          <p className={'st-real' + (late || stayed ? ' st-on' : '')}>{who.lines[3]}</p>
+          {stayed && spoken[who.id] && <ul>{spoken[who.id].map((s) => <li key={s.you}><b>{s.you}</b>{s.heard}</li>)}</ul>}
         </div>
       )}
-      <p className="st-skip"><Key>Space</Key> Skip</p>
+      <div className="st-skips">
+        <button type="button" className="st-skip" onClick={(e) => { e.currentTarget.blur(); nextMoment(); }}><Key>Space</Key>Next</button>
+        <button type="button" className="st-skip" onClick={(e) => { e.currentTarget.blur(); showResults(); }}><Key>Esc</Key>Skip all</button>
+      </div>
     </>
   );
 }
