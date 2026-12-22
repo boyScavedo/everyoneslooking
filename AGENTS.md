@@ -55,7 +55,7 @@ Everyone's Looking is a browser game built with Next.js, React Three Fiber and t
 
 - `main`: stable and always playable. Only role 1 promotes dev into main.
 - `dev`: integration branch and default branch until submission. New pull requests target dev.
-- `feature/<role>-<short-name>` or `fix/<role>-<short-name>`: one task each. Start from dev, squash merge into dev, then delete.
+- `feature/<role>-<short-name>` or `fix/<role>-<short-name>`: one task each. Start from dev, rebase merge into dev, then delete.
 - Branches live at most 60 minutes. Commits follow Conventional Commits, for example `feat(game): add breathing window`.
 
 Full steps and commands are in [docs/WORKFLOW.md](docs/WORKFLOW.md).
