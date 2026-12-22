@@ -14,19 +14,19 @@ Social anxiety. A stranger's friendly remark is heard as an attack.
 
 ## Player promise
 
-You feel the fear, then you learn that staying three breaths is enough.
+You feel the fear, then you learn that three honest sentences are enough.
 
 ## Core loop
 
 The player walks to class while anxiety and the clock press on him.
 
 - Walking around someone is possible, but anxiety jumps and the gate gets harder.
-- Staying costs breath and time. Then the two talk, and the ghost is a person for good.
+- Stopping costs time. The two talk, and the ghost is a person for good.
 
 ## View and controls
 
 - View: 2.5D. A real 3D street, with a camera at a fixed angle that follows him. The player never controls the camera.
-- Controls while walking: WASD or arrow keys to walk, Shift to run, Space to stay and breathe. Space also knocks at the therapist's door.
+- Controls while walking: WASD or arrow keys to walk, Shift to run, Space to talk. Space also knocks at the therapist's door.
 - Around the walk: Enter or Space starts the morning, 1, 2 or 3 picks a thought, Space skips the replay, Enter opens the next morning, R walks again at once, M mutes the sound.
 - One run takes about 3 minutes. The clock shows ten minutes and runs for 180 real seconds.
 
@@ -88,9 +88,9 @@ Sita stands in the gate and cannot be avoided. Running past everybody ends at ho
 
 ## The talk
 
-After three good breaths the street and the clock stop. He picks one of three things to say with 1, 2 or 3, the person answers, and Space goes on. No reply is wrong.
+Space near a ghost opens a talk and the street stops. A talk has three rounds. In each he picks one of three things to say with 1, 2 or 3, in mixed order, and the person answers. After the third Space goes on. Esc walks out, which counts as avoiding.
 
-The replies and answers are written by the AI while he breathes. If no answer is ready in time, a saved talk is used (`TALKS` in `story.ts`). See [AI.md](AI.md).
+The replies and answers are written by the AI while he walks up to the person. If no answer is ready in time, a saved talk is used (`TALKS` in `story.ts`). See [AI.md](AI.md).
 
 ## The phone
 
@@ -98,17 +98,17 @@ The phone shows the time left and the class group. Most messages have nothing to
 
 ## Staying
 
-- Press Space within 2.2 m of a ghost with breath 30 or more. Movement stops. Other ghosts keep moving.
-- A breath cycle has three breaths. Hold Space for 2.0 s (the ring grows), then release for 2.0 s (the ring shrinks).
-- A release within 0.35 s before or after the full ring is a good breath. A short tap counts as nothing.
+- Press Space within 2.2 m of a ghost. Movement stops, the talk opens and the street waits.
+- Every reply costs 4 s of the clock and makes one more part of the sentence true.
+- Mostly honest, mostly light or mostly short replies (60 %) lead to their own endings.
 
-| Breath result | Effect |
+| Reply | Effect |
 |---|---|
-| Good breath | Anxiety +4 times ghost size. One more part of the sentence becomes true. |
-| Missed breath | Anxiety +12 times ghost size. Nothing clears. Try again. |
-| Three good breaths | The true sentence is heard. The ghost becomes a person for good. Anxiety -25. Colour returns in a 10 m circle. |
+| Honest | Anxiety +8 times ghost size now, 10 more relief at the end |
+| Light | Anxiety +3 times ghost size now, 5 more relief at the end |
+| Short | Costs nothing, adds nothing. After any third reply the ghost is a person for good: anxiety -8 (rude -3) and the extra relief. Colour returns in a 10 m circle. |
 
-- Walking away for 0.3 s in the middle of a breath cycle counts as avoiding.
+- Walking out in the middle of a talk counts as avoiding.
 - The ghost he is facing adds no anxiety by being near. The others do.
 - 2 of the 8 strangers are really rude. Facing them still counts: anxiety -10 instead of -25, and his thought is "That was it? I'm still here." The game never promises that everyone is nice.
 
@@ -117,7 +117,7 @@ The phone shows the time left and the class group. Most messages have nothing to
 - The therapist is the only person who is never a ghost.
 - One visit per run: anxiety -40, breath full. The visit costs 15 s of the clock.
 - The first visit teaches Longer breath. The other two skills are **not built yet**. The planned order:
-  1. Longer breath: the good window grows from 0.35 s to 0.5 s.
+  1. Longer breath: running drains 30 % less breath.
   2. Steady heart: anxiety from nearby ghosts is multiplied by 0.8.
   3. Clear ears: the first part of the sentence is already true.
 - Skills never remove a ghost. The player still has to face it.
@@ -152,7 +152,7 @@ All three ends lead to the reality replay. Restart takes under 2 seconds.
 
 ## Coming back
 
-- Faces met: 8 people on the street. 24 regulars are **not built yet**. Someone he has met is a ghost again in the morning, but a smaller one, and the first part of the sentence is already true. That is one breath less.
+- Faces met: 8 people on the street. 24 regulars are **not built yet**. Someone he has met is a ghost again in the morning, but a smaller one, and the first part of the sentence is already true.
 - Every face met makes the whole street a little less grey from the start.
 - Yesterday's ghosts: anyone he fled from starts at size 1.35 the next day.
 - Story: the third time he reaches class is the ending.
@@ -161,7 +161,7 @@ All three ends lead to the reality replay. Restart takes under 2 seconds.
 
 ## Ending
 
-On the third arrival Sita says "WHY ARE YOU EVEN HERE?!" at the gate. After three breaths it is "You're here! So, what did you make?" The results screen then ends the story: "You turn the laptop around. It shows this game. Nobody was looking. One person was waiting." The hackathon table and the camera at eye level are **not built yet**.
+On the third arrival Sita says "WHY ARE YOU EVEN HERE?!" at the gate. After three replies it is "You're here! So, what did you make?" The results screen then ends the story: "You turn the laptop around. It shows this game. Nobody was looking. One person was waiting." The hackathon table and the camera at eye level are **not built yet**.
 
 ## The story
 
@@ -173,8 +173,8 @@ He has not been to class since the first day. Sita sat in front of him that day,
 | Key | Thought | Helps | Costs |
 |---|---|---|---|
 | 1 | "Everyone will stare." | Running drains 14 breath per second, not 20 | Starts at anxiety 20 |
-| 2 | "Head down. Don't look up." | Ghosts notice him at 7.5 m, not 10 m | The good breath window is 0.10 s shorter |
-| 3 | "I'm scared. I'm going anyway." | The good breath window is 0.15 s longer | Starts at anxiety 10 |
+| 2 | "Head down. Don't look up." | Ghosts notice him at 7.5 m, not 10 m | Honest replies cost 11, not 8 |
+| 3 | "I'm scared. I'm going anyway." | Honest replies cost 5, not 8 | Starts at anxiety 10 |
 
 - **The gate.** The gate stranger is always Sita. The person he fears most is the one who waits for him. Her line changes with the number of times he reached class.
 - **Quiet achievements.** The results screen shows one small true line and never a score, for example "You went back to someone you ran from." or "You also went outside today."
@@ -183,7 +183,7 @@ He has not been to class since the first day. Sita sat in front of him that day,
 
 Must have:
 
-- Street, run or stay, breathing, anxiety, breath, clock.
+- Street, run or stay, talks, anxiety, breath, clock.
 - Three ends, reality replay, therapist.
 - AI lines with saved fallback, group chat, faces met, Daily.
 
@@ -195,7 +195,7 @@ Cut order when late:
 4. Tea shop props.
 5. Daily.
 
-Never cut: reality replay, breathing, saved fallback lines.
+Never cut: reality replay, talks, saved fallback lines.
 
 Will not have: accounts, database, player typing, camera control, combat, inventory, multiplayer. Phone support is limited to "it opens and says best on a laptop".
 
@@ -207,8 +207,8 @@ Seven beats. Each one lists what the player sees, what the player does, and what
 |---|---|---|---|
 | 1. First 10 seconds | Blue-grey fog, the pink shirt, the clock | Walks from the start | The street is grey, and his shirt is the only colour. The clock runs. |
 | 2. First person | A figure with a yellow ring steps into his path | Notices it, keeps walking | Anxiety rises. The sentence appears above the figure. |
-| 3. First avoid | The way around, the breath ring | Squeezes past | Anxiety jumps by 12, and Sita at the gate grows. Nobody follows. |
-| 4. First stay | The ghost in front, the ring for Space | Stands within 2.2 m and presses Space | Movement stops. The ring fills and empties. A good breath makes one more part of the sentence true. |
+| 3. First avoid | The way around, the breath ring when short of breath | Squeezes past | Anxiety jumps by 12, and Sita at the gate grows. Nobody follows. |
+| 4. First stay | The ghost in front and three things to say | Stands within 2.2 m and presses Space | The street stops. Each reply makes one more part of the sentence true. |
 | 5. Therapist | A warm lit window and a door at x = 60 | Walks to the door and presses Space | Anxiety -40, breath full, 15 s of the clock is used. The first visit teaches Longer breath. |
 | 6. Going home | Anxiety near 100, the street closing in | Keeps running or stands still | At 100 he goes home. The run ends and the replay starts. |
 | 7. Replay | Daylight, a high camera, the three best moments | Watches, or presses Space to skip | Subtitles show the true sentences. The group chat shows what the witnesses said. Restart is under 2 seconds. |
@@ -221,8 +221,8 @@ The `Phase` value in `GameState` moves between these states. The transitions are
 stateDiagram-v2
   [*] --> title
   title --> street: morning at the door, pick a thought
-  street --> stay: Space near ghost, breath 30 or more
-  stay --> street: breathing ends
+  street --> stay: Space near ghost
+  stay --> street: third reply or walking out
   street --> ended: outcome reached
   stay --> ended: outcome reached
   ended --> replay: run recorded
