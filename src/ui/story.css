@@ -30,7 +30,7 @@
 .st-settings label { display: grid; grid-template-columns: 260px 340px; align-items: center; font: 600 24px/1.2 var(--font-baloo), system-ui, sans-serif; }
 .st-settings input { width: 100%; height: 28px; accent-color: #ff2e7e; cursor: pointer; }
 .st-erase { cursor: pointer; padding: 0; border: 0; background: none; color: #c4135a !important; font-weight: 700 !important; font-size: 18px !important; }
-.st-pic { width: 100%; aspect-ratio: 2 / 1; margin-bottom: 14px; border-radius: 10px; overflow: hidden; }
+.st-pic { width: 100%; height: 150px; margin-bottom: 14px; border-radius: 10px; overflow: hidden; }
 .st-back { position: absolute; top: 24px; left: calc(var(--vw) * 6); cursor: pointer; border: 0; background: none; font-weight: 600 !important; }
 .st-book h2 { font: 800 44px/1 var(--font-baloo), system-ui, sans-serif; }
 .st-book ul { margin: 0; padding: 0; list-style: none; }
@@ -66,7 +66,7 @@
 .st-hint { bottom: 40px; padding: 10px 20px; border-radius: 12px; background: rgba(12, 16, 22, 0.88); font-size: 20px; font-weight: 700; }
 
 .st-hello { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); padding: 9px 20px 7px; border-radius: 20px 20px 20px 4px; background: #fff; color: #22303c; font: 600 23px/1.25 var(--font-baloo), system-ui, sans-serif; animation: st-in 0.2s ease-out both; }
-.st-talk { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); width: 580px; max-width: calc(var(--vw) * 92); box-sizing: border-box; padding: 16px 24px 10px; border-radius: 6px 22px 22px 22px; background: #fffaf0; color: #22303c; box-shadow: 0 14px 36px rgba(9, 14, 22, 0.35); animation: st-in 0.25s ease-out both; }
+.st-talk { position: absolute; bottom: 28px; left: 43%; transform: translateX(-50%); width: 580px; max-width: calc(var(--vw) * 92); box-sizing: border-box; padding: 16px 24px 10px; border-radius: 6px 22px 22px 22px; background: #fffaf0; color: #22303c; box-shadow: 0 14px 36px rgba(9, 14, 22, 0.35); animation: st-in 0.25s ease-out both; }
 .st-talk > small { display: block; margin-bottom: 6px; font: 800 22px/1 var(--font-baloo), system-ui, sans-serif; color: #c4135a; opacity: 1; }
 .st-talk em { margin-left: 10px; color: #6a6354; font: 400 13px/1 system-ui, sans-serif; }
 .st-talk button { padding: 10px 0 8px; border-top-color: #e2d8c4; }
