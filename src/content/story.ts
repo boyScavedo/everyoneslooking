@@ -210,3 +210,13 @@ export const AFTER: Record<string, string> = {
   suman: 'at least one other person is scared of this test',
   sita: 'he is here!!',
 };
+
+/** What he thinks each time his thumb is over Send. The message never leaves the phone. */
+export const UNSENT = [
+  "I can't do it.",
+  "They will all read it. I can't do it.",
+  "What if nobody answers? I can't do it.",
+  "Too long. Too weird. I can't do it.",
+  "Tomorrow. I will send it tomorrow.",
+  "My thumb said no. I can't do it.",
+] as const;
