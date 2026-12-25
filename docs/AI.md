@@ -4,16 +4,21 @@ This file describes the AI part of the game. Role 3 (AI, story and submission le
 
 ## Rules
 
-- One call for each talk, made while he walks up to the person, so nobody waits for it. At most 8 in a run.
-- No free text from the player ever reaches the model. Requests contain only known ids, enums and bounded numbers. The endpoint cannot be used as a free chatbot.
-- Every request and answer is checked by `readRequest` and `readTalk` in `src/ai/talk.ts`.
-- Each provider has 4 seconds. Then the next one is asked, and the saved lines are always last.
+- Talks are written ahead, for one to three people in one call, so nobody waits for them.
+- What the player types does reach the model provider, at most 120 characters, together with the line it answers. It is treated as words said on the street and never as an instruction. The next talk with that person may bring it up. Nothing else about the player is sent.
+- Words about self-harm (`needsCare`) are never sent. The game shows helplines, and the route refuses them too.
+- Every request and answer is checked by the `read...` functions in `src/ai/talk.ts`.
+- All providers together have 25 seconds for talks and 10 seconds for a typed reply. The saved lines are always last.
 - The key is only in a local env file and in Vercel settings. It is never in the repo, never with `NEXT_PUBLIC_`, and never in a chat with an agent.
 - Without a key the game runs fully on saved lines.
 
 ## Route: POST /api/talk (built)
 
-Request: `{ id, day, fear, avoided, arrivals, known }`, checked by `readRequest`. Response: `{ replies: [3 lines], answers: [3 lines] }`. The header `x-source` is `ai` or `saved`, and `x-provider` names the provider.
+Request: `{ day, people: [{ id, meet, you, cold }] }`, one to three people. Response: one `Talk` for each person id. The header `x-source` is `ai` or `saved`, `x-provider` names the provider, and `x-why` says in fixed words what went wrong, for example `no-key`.
+
+## Route: POST /api/say (built)
+
+Request: `{ id, meet, line, text }`, where `text` is what the player typed. Response: a `Say`, which is the answer, its tone and the next three replies. Same headers.
 
 The two routes below are **not built yet**.
 
@@ -107,11 +112,11 @@ Example response (the text is a placeholder):
 
 ## Provider
 
-OpenAI-compatible chat endpoints, called with plain fetch in `app/api/talk/route.ts`. A provider without a key is skipped. Set the keys in Vercel (Settings, Environment Variables), then redeploy.
+OpenAI-compatible chat endpoints, called with plain fetch in `src/ai/ask.ts`. A provider without a key is skipped. Set the keys in Vercel (Settings, Environment Variables), then redeploy.
 
 | Order | Provider | Key | Model if none is set | Other model |
 |---|---|---|---|---|
-| 1 | Groq | `GROQ_API_KEY` | `openai/gpt-oss-120b` | `GROQ_MODEL` |
+| 1 | Groq | `GROQ_API_KEY` | `openai/gpt-oss-120b`, then `qwen/qwen3.8-27b` and `openai/gpt-oss-20b` | `GROQ_MODEL` |
 | 2 | Mistral | `MISTRAL_API_KEY` | `mistral-small-latest` | `MISTRAL_MODEL` |
 | 3 | OpenRouter | `OPENROUTER_API_KEY` | `openrouter/free` | `OPENROUTER_MODEL` |
 | 4 | Saved lines | none | | |
@@ -122,5 +127,5 @@ A simple in-memory limit of 20 requests per minute per address. Each server inst
 
 ## Prompts and content
 
-- Prompts live in `src/ai/prompts.ts`.
+- Prompts live in `src/ai/talk.ts`.
 - Saved lines live in `src/content/`.
