@@ -2,16 +2,17 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { found, game, view } from '../game/run';
 import { crowd } from '../game/crowd';
 import { corner } from '../game/sim/step';
 import { QUIET, pushOut } from '../game/sim/map';
+import { chill } from './cold';
 import { hideFeatures } from './face';
 import { useClone } from './People';
 
 /** People busy with their own day: friends walking together, groups talking, someone waiting. Grey until he says hi. */
 const MODELS = ['female-a', 'male-c', 'female-e', 'male-f', 'female-b', 'male-g', 'female-f', 'male-d', 'female-c', 'male-e'].map((m) => 'character-' + m);
-const GREYS = ['#6f7c89', '#7f8c98', '#909ca7'].map((color) => new THREE.MeshLambertMaterial({ color }));
 const STRIDE = 1.6; // metres in one walk cycle, as WALK_STRIDE in People.tsx
 const EDGE = { x0: 3, x1: 113, z: 6.7 }; // houses, hedge and college wall start behind this
 // Friends out for a walk: from x, to x, z, metres a second, how many, seconds they wait at each end.
@@ -105,21 +106,31 @@ function moveAll(dt: number): void {
   });
 }
 const NO_FACE = () => new THREE.Group();
-const blank = new Map<string, THREE.BufferGeometry>(); // one head without features per model
+/** Body and head of one model as a single mesh, so a person costs one draw. With a face, and without one. */
+const looks = new Map<string, { faced: THREE.BufferGeometry; blank: THREE.BufferGeometry; cold: THREE.Material; warm: THREE.Material }>();
+function lookOf(model: string, body: THREE.SkinnedMesh, head: THREE.SkinnedMesh) {
+  let look = looks.get(model);
+  if (!look) {
+    const join = (top: THREE.BufferGeometry) => mergeGeometries([body.geometry, top].map((g) => {
+      const c = g.clone();
+      for (const name of Object.keys(c.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(name)) c.deleteAttribute(name);
+      return c;
+    }));
+    const cold = chill(body.material as THREE.Material, 'person');
+    looks.set(model, (look = { faced: join(head.geometry), blank: join(hideFeatures(head.geometry, 0.37, 0.545)), cold, warm: body.material as THREE.Material }));
+  }
+  return look;
+}
 
-/** Grey by fear. In their own colours by daylight, or once he has said hi. */
+/** Drained by fear. In their own colours by daylight, or once he has said hi. */
 function useExtra(index: number) {
-  const model = useClone(MODELS[index % MODELS.length], NO_FACE);
+  const id = MODELS[index % MODELS.length], model = useClone(id, NO_FACE);
   const paint = useMemo(() => {
-    const own: [THREE.Mesh, THREE.Material | THREE.Material[], THREE.BufferGeometry][] = [];
-    model.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) own.push([m, m.material, m.geometry]); });
-    return (day: boolean) => own.forEach(([m, material, geometry]) => {
-      m.material = day ? material : GREYS[index % GREYS.length];
-      if (m.name !== 'head-mesh') return;
-      if (!blank.has(geometry.uuid)) blank.set(geometry.uuid, hideFeatures(geometry, 0.37, 0.545));
-      m.geometry = day ? geometry : blank.get(geometry.uuid)!;
-    });
-  }, [model.scene, index]);
+    const body = model.scene.getObjectByName('body-mesh') as THREE.SkinnedMesh, head = model.scene.getObjectByName('head-mesh') as THREE.SkinnedMesh;
+    const look = lookOf(id, body, head);
+    head.visible = false;
+    return (day: boolean) => { body.geometry = day ? look.faced : look.blank; body.material = day ? look.warm : look.cold; };
+  }, [model.scene, id]);
   const wasDay = useRef<boolean | null>(null);
   return { ...model, dress: () => {
     const day = game.phase === 'replay' || game.phase === 'results' || crowd.greeted.has(index)
@@ -136,7 +147,7 @@ function Someone({ index }: { index: number }) {
   const wasWalking = useRef(false);
   useFrame(({ camera }, dt) => {
     // Nobody stands right in front of the lens when the camera comes close.
-    scene.visible = Math.abs(b.x - view.player.x) < 21 && (b.z < view.player.z + 1 || Math.hypot(camera.position.x - b.x, camera.position.y - 1, camera.position.z - b.z) > 4.2);
+    scene.visible = Math.abs(b.x - view.player.x) < 21 && (b.z < view.player.z + 1 || Math.hypot(camera.position.x - b.x, camera.position.z - b.z) > 3.9);
     if (!scene.visible) return;
     dress();
     const speed = Math.hypot(b.vx, b.vz);

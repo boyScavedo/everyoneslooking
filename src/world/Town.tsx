@@ -6,16 +6,14 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { DOOR, GATE_HALF, GATE_X, SOLIDS } from '../game/sim/map';
 import { chill } from './cold';
+import { surfaceOf } from './surface';
+import { bush, cardTexture, fallen, flagLine, flowers, grass, hedgeTop, tree } from './plants';
+import type { Card } from './plants';
+import { house, temple } from './houses';
 
-const B = (c: string) => `/models/buildings/building-${c}.glb`;
-const LOW = (c: string) => `/models/buildings/low-detail-building-${c}.glb`;
 const M = {
-  fountain: '/models/nature/pavement-fountain.glb',
-  grove: '/models/nature/grass-trees.glb',
-  tall: '/models/nature/grass-trees-tall.glb',
   parasolA: '/models/buildings/detail-parasol-a.glb',
   parasolB: '/models/buildings/detail-parasol-b.glb',
-  awning: '/models/buildings/detail-awning-wide.glb',
   pot: '/models/tea-shop/pot.glb',
   cup: '/models/tea-shop/cup-tea.glb',
   mug: '/models/tea-shop/mug.glb',
@@ -25,9 +23,7 @@ const M = {
   taxi: '/models/street/taxi.glb',
   bus: '/models/street/school-bus.glb',
 };
-const FRONTS = 'abcdefgh'.split('');
-const BACKS = 'abcdefghijklmn'.split('');
-const PATHS = [...FRONTS.map(B), ...BACKS.map(LOW), ...Object.values(M)];
+const PATHS = Object.values(M);
 
 type V3 = [number, number, number];
 const NORTH = -8.6; // front line of the houses
@@ -37,6 +33,7 @@ const CHUNK = 30; // metres of street per merged mesh, so what is off screen is 
 class Builder {
   private parts = new Map<string, THREE.BufferGeometry[]>();
   private maps = new Map<string, THREE.Material>();
+  private cards = new Map<string, { position: number[]; normal: number[]; uv: number[]; color: number[]; aWind: number[]; index: number[] }>();
   constructor(private scene: (path: string) => THREE.Object3D) {}
 
   private push(kind: string, geo: THREE.BufferGeometry, x: number) {
@@ -50,8 +47,26 @@ class Builder {
   add(geo: THREE.BufferGeometry, colour: string, at: V3, rot: V3 = [0, 0, 0], scale: V3 = [1, 1, 1], kind = 'flat') {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scale)));
-    paint(g, new THREE.Color(colour));
+    paint(g, new THREE.Color(colour), surfaceOf(colour));
     this.push(kind, g, at[0]);
+  }
+  /** One flat card out of the plants' picture. */
+  card(c: Card) {
+    // Grass and petals are too small for a shadow, so they stay out of the shadow pass.
+    const key = (c.at[1] < 0.45 && c.h < 0.5 ? 'low|' : 'high|') + Math.floor(c.at[0] / CHUNK);
+    let l = this.cards.get(key);
+    if (!l) this.cards.set(key, (l = { position: [], normal: [], uv: [], color: [], aWind: [], index: [] }));
+    const first = l.position.length / 3, u = (c.cell % 2) / 2, v = c.cell < 2 ? 0.5 : 0;
+    TURN.set(c.rot[0], c.rot[1], c.rot[2], 'YXZ');
+    for (const [x, y] of CORNERS) {
+      SPOT.set((x - 0.5) * c.w, (y - 0.5) * c.h, 0).applyEuler(TURN);
+      l.position.push(c.at[0] + SPOT.x, c.at[1] + SPOT.y, c.at[2] + SPOT.z);
+      l.normal.push(c.normal?.x ?? 0, c.normal?.y ?? 1, c.normal?.z ?? 0);
+      l.uv.push(u + x / 2, v + y / 2);
+      l.color.push(c.colour.r, c.colour.g, c.colour.b);
+      l.aWind.push(c.wind[y ? 0 : 1]);
+    }
+    l.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
   }
   box(at: V3, size: V3, colour: string, rot?: V3) {
     // Long slabs are cut, so each stretch of street owns its own piece.
@@ -89,7 +104,7 @@ class Builder {
         strip(g, ['position', 'normal', 'uv']);
         this.push(kit, g, at[0]);
       } else {
-        paint(g, material.color);
+        paint(g, material.color, 0);
         this.push('flat', g, at[0]);
       }
     });
@@ -97,7 +112,7 @@ class Builder {
 
   build(): THREE.Group {
     const group = new THREE.Group();
-    const flat = chill(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+    const flat = chill(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'surface');
     const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     const kits = new Map([...this.maps].map(([kit, m]) => {
       const cold = chill(m) as THREE.MeshStandardMaterial;
@@ -113,6 +128,18 @@ class Builder {
       mesh.castShadow = mesh.receiveShadow = kind !== 'glow';
       group.add(mesh);
     }
+    if (this.cards.size) {
+      const leaf = chill(new THREE.MeshLambertMaterial({ map: cardTexture(), vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide }), 'leaf');
+      for (const [key, l] of this.cards) {
+        const geo = new THREE.BufferGeometry();
+        for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3], ['aWind', 1]] as const) geo.setAttribute(name, new THREE.Float32BufferAttribute(l[name], size));
+        geo.setIndex(l.index);
+        const mesh = new THREE.Mesh(geo, leaf);
+        mesh.castShadow = key.startsWith('high');
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+    }
     return group;
   }
 }
@@ -120,11 +147,14 @@ class Builder {
 function strip(g: THREE.BufferGeometry, keep: string[]) {
   for (const name of Object.keys(g.attributes)) if (!keep.includes(name)) g.deleteAttribute(name);
 }
-function paint(g: THREE.BufferGeometry, c: THREE.Color) {
+const CORNERS = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
+const TURN = new THREE.Euler(), SPOT = new THREE.Vector3();
+function paint(g: THREE.BufferGeometry, c: THREE.Color, surface: number) {
   strip(g, ['position', 'normal']);
   const n = g.getAttribute('position').count, data = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) c.toArray(data, i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(data, 3));
+  g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(n).fill(surface), 1));
 }
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -133,19 +163,16 @@ const BALL = new THREE.IcosahedronGeometry(1, 1);
 const POLE = new THREE.CylinderGeometry(1, 1, 1, 8);
 const DISC = new THREE.CylinderGeometry(1, 1, 1, 24);
 
-// The same town on every run: a small repeatable random.
-function dice(seed: number) {
-  return () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-}
+const GREENS = [['#5E9B45', '#7CB856', '#93BF5A'], ['#4F8B4C', '#6DAA57', '#86B04E'], ['#8E6BD8', '#A98BEA', '#C3A6F2']];
 
-function tree(b: Builder, x: number, z: number, size: number, leaf: string, leaf2: string) {
-  b.add(POLE, '#6B4A35', [x, 1.1 * size, z], [0, 0, 0], [0.16 * size, 2.2 * size, 0.16 * size]);
-  b.add(BALL, leaf, [x, 2.9 * size, z], [0.3, x, 0], [1.25 * size, 1.1 * size, 1.25 * size]);
-  b.add(BALL, leaf2, [x + 0.7 * size, 2.4 * size, z + 0.35 * size], [0, x, 0.4], [0.75 * size, 0.7 * size, 0.75 * size]);
-  b.add(BALL, leaf2, [x - 0.65 * size, 2.55 * size, z - 0.2 * size], [0.5, x, 0], [0.8 * size, 0.7 * size, 0.8 * size]);
+/** Two bowls and a basin. The water that falls between them is in Air.tsx. */
+function fountain(b: Builder, x: number, z: number) {
+  const turned = (points: [number, number][], n = 20) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
+  b.add(turned([[1.95, 0], [1.95, 0.42], [2.02, 0.44], [2.02, 0.56], [1.62, 0.56], [1.62, 0.1]], 16), '#A99A7F', [x, 0, z]);
+  b.add(DISC, '#5F93A8', [x, 0.4, z], [0, 0, 0], [1.64, 0.02, 1.64]);
+  b.add(turned([[0.42, 0.1], [0.3, 0.5], [0.2, 0.8], [0.26, 1.1], [0.95, 1.3], [1, 1.4], [0.9, 1.4], [0.3, 1.24]]), '#A99A7F', [x, 0, z]);
+  b.add(DISC, '#5F93A8', [x, 1.36, z], [0, 0, 0], [0.9, 0.02, 0.9]);
+  b.add(turned([[0.14, 1.3], [0.12, 1.75], [0.44, 1.95], [0.46, 2.02], [0.1, 1.98], [0.09, 2.25], [0, 2.32]], 14), '#A99A7F', [x, 0, z]);
 }
 function bench(b: Builder, x: number, z: number, flip: boolean) {
   const back = flip ? 0.24 : -0.24;
@@ -153,18 +180,7 @@ function bench(b: Builder, x: number, z: number, flip: boolean) {
   b.box([x, 0.78, z + back], [1.7, 0.36, 0.07], '#A8703F');
   for (const s of [-0.65, 0.65]) b.box([x + s, 0.22, z], [0.08, 0.44, 0.46], '#39424C');
 }
-function flowers(b: Builder, x: number, z: number, w: number, d: number, seed: number) {
-  const roll = dice(seed);
-  const colours = ['#F2545B', '#FFD15C', '#FFFFFF', '#B579E8', '#FF9A3D'];
-  b.box([x, 0.01, z], [w, 0.04, d], '#5B7F3A'); // flat, he may walk over it
-  const n = Math.round(w * d * 5);
-  for (let i = 0; i < n; i++) {
-    b.add(BOX, colours[i % colours.length], [x + (roll() - 0.5) * (w - 0.2), 0.08, z + (roll() - 0.5) * (d - 0.2)], [0, roll() * 3, 0], [0.1, 0.1, 0.1]);
-  }
-}
-
 function build(b: Builder) {
-  const roll = dice(11);
   // Ground. The park is lawn with a paved way, the yard is brick, the courtyard is pale stone.
   b.box([42, -0.35, -12], [206, 0.5, 60], '#6E8F4B');
   b.box([19, -0.05, 0], [42, 0.1, 6.4], '#CDBB98');
@@ -172,25 +188,28 @@ function build(b: Builder) {
   b.box([60, -0.05, -0.4], [40, 0.1, 17.2], '#C98D6B');
   b.box([101, -0.05, -0.4], [42, 0.1, 17.2], '#D9D2C2');
   b.box([-6, -0.05, 0], [10, 0.1, 6.4], '#CDBB98');
-  // Slab lines give the ground a scale, so walking reads as movement.
-  for (let x = -8; x < 40; x += 2) b.box([x, 0.003, 0], [0.05, 0.01, 6.4], '#AE9C7B');
-  for (let x = 41; x < 80; x += 1.6) b.box([x, 0.003, -0.4], [0.05, 0.01, 17.2], '#AE7454');
-  for (let z = -7.8; z < 8; z += 1.6) b.box([60, 0.003, z], [40, 0.01, 0.05], '#AE7454');
-  for (let x = 83; x < 122; x += 3) b.box([x, 0.003, -0.4], [0.06, 0.01, 17.2], '#B8B09F');
   for (const z of [-3.2, 3.2]) b.box([19, 0.05, z], [42, 0.12, 0.18], '#A99A7F');
 
   // South edge, close to the camera: low only, so it never hides him.
   b.box([19, 0.35, 8.6], [44, 0.7, 0.8], '#4F7A3A');
   b.box([60, 0.25, 8.5], [40, 0.5, 0.35], '#8C5A41');
   b.box([101, 0.3, 8.6], [42, 0.6, 0.8], '#4F7A3A');
+  hedgeTop(b, -3, 41, 0.7, 8.6, 0.8, 21);
+  hedgeTop(b, 80, 122, 0.6, 8.6, 0.8, 23);
+  // Lawn on both sides of the way, but not under the fountain square or the flowers.
+  const lawn = (x: number, z: number) => !(x > 18.4 && x < 27.6 && z < 0) && !(x < -1.4 && z < 0);
+  grass(b, -4, 40.6, 3.3, 8.3, 8, lawn, 31);
+  grass(b, -4, 40.6, -7.8, -3.3, 9, lawn, 37);
 
   // Park: hedge, then the road he does not walk on, then houses across it.
   b.box([17, 0.45, -8.2], [46, 0.9, 0.7], '#4F7A3A');
+  hedgeTop(b, -6, 40, 0.9, -8.2, 0.7, 27);
   b.box([-9, -0.04, -12.6], [104, 0.1, 6.4], '#4A535E');
   for (let x = -59; x < 41; x += 3.4) b.box([x, 0.02, -12.6], [1.6, 0.01, 0.14], '#E8E4D8');
   b.box([-10, 0.02, -9.1], [100, 0.16, 0.9], '#B9BDBF');
   b.box([-10, 0.02, -16.8], [100, 0.16, 2], '#B9BDBF');
-  for (let i = -4; i < 8; i++) b.model(B(FRONTS[((i + 8) * 3) % 8]), [-13 + i * 7, 0, -17.6], { w: 6.6, front: true });
+  for (let i = -3; i < 8; i++) if (i !== 5) house(b, -13 + i * 7, -17.6, 6.5, 2, 40 + i, i % 3 === 0);
+  temple(b, 22, -27, 1.25);
   // The road goes under the first tea house. Cars come and go through this opening.
   b.box([46.9, 2.3, -12.6], [12, 4.6, 7], '#9A8573');
   b.box([40.86, 1.75, -12.6], [0.08, 3.5, 6], '#1B2128');
@@ -210,18 +229,17 @@ function build(b: Builder) {
   for (let i = 0; i < 6; i++) {
     const x = 43.6 + i * 6.6;
     if (Math.abs(x - DOOR.x) < 4.2) continue;
-    b.model(B(FRONTS[(i * 2 + 1) % 8]), [x, 0, NORTH], { w: 6.3, front: true });
-    b.model(M.awning, [x, 2.5, NORTH + 0.7], { w: 3.6 });
+    house(b, x, NORTH, 6.4, 2, 61 + i, true);
   }
-  const house = DOOR.z - 0.9;
-  b.box([DOOR.x, 3, house - 1.5], [7, 6, 3], '#8A6F8F');
-  b.box([DOOR.x, 6.2, house - 1.4], [7.5, 0.4, 3.5], '#5C4860');
-  b.box([DOOR.x - 0.9, 1.2, house + 0.03], [1.3, 2.4, 0.1], '#2E5D57');
-  b.box([DOOR.x - 0.9, 2.55, house + 0.3], [1.9, 0.12, 0.7], '#5C4860');
-  b.box([DOOR.x - 0.9, 0.04, house + 0.6], [1.7, 0.08, 1], '#E9E2D2');
-  b.glow([DOOR.x + 1.3, 1.75, house + 0.06], [1.7, 1.6], '#FFC46B');
-  b.box([DOOR.x + 1.3, 1.75, house + 0.08], [0.09, 1.6, 0.05], '#5A4532');
-  b.box([DOOR.x + 1.3, 1.75, house + 0.08], [1.7, 0.09, 0.05], '#5A4532');
+  const wall = DOOR.z - 0.9;
+  b.box([DOOR.x, 3, wall - 1.5], [7, 6, 3], '#8A6F8F');
+  b.box([DOOR.x, 6.2, wall - 1.4], [7.5, 0.4, 3.5], '#5C4860');
+  b.box([DOOR.x - 0.9, 1.2, wall + 0.03], [1.3, 2.4, 0.1], '#2E5D57');
+  b.box([DOOR.x - 0.9, 2.55, wall + 0.3], [1.9, 0.12, 0.7], '#5C4860');
+  b.box([DOOR.x - 0.9, 0.04, wall + 0.6], [1.7, 0.08, 1], '#E9E2D2');
+  b.glow([DOOR.x + 1.3, 1.75, wall + 0.06], [1.7, 1.6], '#FFC46B');
+  b.box([DOOR.x + 1.3, 1.75, wall + 0.08], [0.09, 1.6, 0.05], '#5A4532');
+  b.box([DOOR.x + 1.3, 1.75, wall + 0.08], [1.7, 0.09, 0.05], '#5A4532');
   // String lights over the yard, from pole to pole.
   for (const z of [-7.3, 7.3]) {
     for (let x = 44; x <= 76; x += 8) {
@@ -233,6 +251,10 @@ function build(b: Builder) {
     const t = ((x - 44) % 8) / 8, y = 3.75 - Math.sin(t * Math.PI) * 0.55;
     b.add(BALL, '#FFE3A8', [x, y, -7.3], [0, 0, 0], [0.085, 0.085, 0.085], 'glow');
   }
+
+  // Prayer flags hang under them, and one more line across the front of the yard.
+  for (const x of [44, 52, 60, 68]) flagLine(b, x, x + 8, 3.35, -7.25, 0.5);
+  for (const x of [84, 92, 100, 108]) flagLine(b, x, x + 7, 4.6, -7.5, 0.7);
 
   // College: a long hall with columns, windows and a clock.
   b.box([99.5, 4, -12.4], [36, 8, 7], '#C9705A');
@@ -278,21 +300,22 @@ function build(b: Builder) {
     b.model(M.lamp, [x, 0, -7.5], { h: 4.6 });
   }
   for (const [x, z] of [[41, -7], [84, -7.2], [84.9, -7.2], [85.8, -7.2]]) b.model(M.bike, [x, 0, z], { h: 1.05 });
-  for (let i = 0; i < 17; i++) b.model(LOW(BACKS[i % 14]), [-14 + i * 9.4, 0, -28 - (i % 3)], { w: 9, h: 12 + (i % 4) * 2.4 });
+  for (let i = 0; i < 14; i++) if (i !== 3 && i !== 4) house(b, -18 + i * 9.4, -30 - (i % 3), 8.6, 2 + (i % 2), 90 + i, false);
 
-  const greens = [['#5E9B45', '#7CB856'], ['#4F8B4C', '#6DAA57'], ['#8E6BD8', '#A98BEA']];
   let tables = 0;
   for (const s of SOLIDS) {
     if (s.kind === 'tree') {
-      const [a, c] = greens[s.x > 80 ? 2 : Math.floor(roll() * 2)]; // jacaranda in the courtyard
-      tree(b, s.x, s.z, 0.95 + roll() * 0.25, a, c);
+      const colours = GREENS[s.x > 80 ? 2 : Math.round(s.x) % 2]; // jacaranda in the courtyard
+      tree(b, s.x, s.z, 1.02 + (s.x % 3) * 0.08, colours, 100 + Math.round(s.x));
+      fallen(b, s.x + 0.3, s.z + 1.2, 3, colours, s.x > 80 ? 110 : 30, 200 + Math.round(s.x));
       if (s.x > 80) b.box([s.x, 0.1, s.z], [1.5, 0.2, 1.5], '#A99A7F');
-    } else if (s.kind === 'grove') b.model(s.x > 30 ? M.tall : M.grove, [s.x, -0.2, s.z], { w: 3.6, h: s.z > 0 ? 2.2 : 3.2 });
-    else if (s.kind === 'fountain') b.model(M.fountain, [s.x, 0, s.z], { w: 3.9 });
+    } else if (s.kind === 'grove') for (const [dx, dz, r] of [[-0.75, 0.1, 0.7], [0.7, 0.25, 0.78], [0, -0.5, 0.95]]) bush(b, s.x + dx, r * 0.75, s.z + dz, r * (s.z > 0 ? 0.8 : 1.15), GREENS[Math.round(s.x) % 2], 300 + s.x + dx * 10, 40);
+    else if (s.kind === 'fountain') fountain(b, s.x, s.z);
     else if (s.kind === 'bench') bench(b, s.x, s.z, s.z > 0);
     else if (s.kind === 'planter') {
       b.box([s.x, 0.3, s.z], [1.1, 0.6, 1.1], '#8C5A41');
-      b.add(BALL, '#5E9B45', [s.x, 1, s.z], [0, 0, 0], [0.62, 0.6, 0.62]);
+      b.box([s.x, 0.58, s.z], [0.94, 0.06, 0.94], '#4B3328');
+      bush(b, s.x, 0.95, s.z, 0.52, GREENS[Math.round(s.x) % 2], 400 + Math.round(s.x * 3 + s.z), 26);
     } else if (s.kind === 'table') {
       const i = tables++;
       b.add(DISC, '#F1E3C6', [s.x, 0.74, s.z], [0, 0, 0], [0.62, 0.07, 0.62]);
@@ -367,7 +390,6 @@ export default function Town() {
     <group>
       <primitive object={town} />
       <Traffic scene={scene} />
-      <pointLight position={[DOOR.x + 1, 2, DOOR.z + 0.8]} color="#FFC46B" intensity={26} distance={10} />
     </group>
   );
 }
