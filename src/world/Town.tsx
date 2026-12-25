@@ -349,13 +349,29 @@ const CARS = [
   { path: M.taxi, dir: 1, at: 0 }, { path: M.bus, dir: 1, at: 52 },
   { path: M.taxi, dir: -1, at: 26 }, { path: M.taxi, dir: -1, at: 71 },
 ];
+function blot(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!, f = g.createRadialGradient(32, 32, 8, 32, 32, 32);
+  f.addColorStop(0, 'rgba(12,16,26,0.85)');
+  f.addColorStop(1, 'rgba(12,16,26,0)');
+  g.fillStyle = f;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
 const ROAD = { from: -52, to: 47 }; // both ends are out of sight: far left, and under the tea house
 function Traffic({ scene }: { scene: (path: string) => THREE.Object3D }) {
   const cars = useRef<THREE.Group>(null);
   const models = useMemo(() => CARS.map(({ path, dir }) => {
     const b = new Builder(scene);
     b.model(path, [0, 0, 0], { h: path === M.bus ? 2.9 : 1.7, ry: path === M.bus ? ((dir + 1) * Math.PI) / 2 : (dir * Math.PI) / 2 }); // the bus model looks along -x, the taxi along +z
-    return b.build();
+    const car = b.build(), size = new THREE.Box3().setFromObject(car).getSize(new THREE.Vector3());
+    // The dark under a car, or it seems to float.
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(size.x * 1.25, size.z * 1.5), new THREE.MeshBasicMaterial({ map: blot(), transparent: true, depthWrite: false }));
+    under.rotation.x = -Math.PI / 2;
+    under.position.y = 0.04;
+    car.add(under);
+    return car;
   }), [scene]);
   useFrame(({ clock }) => {
     if (!cars.current) return;
