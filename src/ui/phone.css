@@ -41,7 +41,8 @@
 .ph-bar { flex: none; width: 104px; height: 4px; margin: 6px auto 8px; border-radius: 2px; background: #17202b; }
 
 .ph-dock { position: absolute; right: 26px; bottom: 20px; transition: transform 0.46s cubic-bezier(0.2, 0.9, 0.22, 1); }
-.ph-dock.ph-shut { transform: translateY(calc(100% - 208px)); }
+.ph-dock.ph-shut { transform: translateY(calc(100% - 130px)) scale(0.78); transform-origin: 100% 0; }
+.ph-shut .ph-note, .ph-shut .ph-tab { font-size: 17px; }
 .ph-dock.ph-buzz { animation: ph-buzz 0.4s linear; }
 .ph-lock { z-index: 2; background: linear-gradient(170deg, #35506b, #7d6a86 45%, #d98a6a); color: #fff; transition: opacity 0.22s; }
 .ph-open .ph-lock { opacity: 0; pointer-events: none; }
