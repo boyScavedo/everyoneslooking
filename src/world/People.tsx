@@ -7,9 +7,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { bond, game, strangers, talk, view, onGameEvent } from '../game/run';
 import { crowd } from '../game/crowd';
-import { circles } from './cold';
+import { circles, worn } from './cold';
 import { ghostFace, hideFeatures, scaredFace } from './face';
-import { ghostMaterial, markShirt, shirtMaterial, skinMaterial } from './materials';
+import { dressHero, ghostMaterial } from './materials';
 
 const PERSON_HEIGHT = 1.75; // same people as Person.tsx: size, faces and ghost look
 const CHIN_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.22); // faces read from the high camera
@@ -87,8 +87,8 @@ function setFace(face: THREE.Group, fear: number, joy: number, sad: number, gasp
   browL.position.y = browR.position.y = 0.54 + 0.014 * Math.max(joy, gasp);
   eyeL.position.x = -0.062 + 0.012 * look;
   eyeR.position.x = 0.062 + 0.012 * look;
-  const wide = 1 - 0.25 * fear + 0.25 * joy; // small pupils for fear, big ones for joy
-  eyeL.scale.set(0.024 * wide, 0.03 * wide, 1);
+  const wide = 1 - 0.35 * fear + 0.1 * joy; // small pupils for fear, big ones for joy
+  eyeL.scale.set(0.037 * wide, 0.043 * wide, 1);
   eyeR.scale.copy(eyeL.scale);
   const open = Math.max(fear, gasp);
   mouth.visible = !glad && !down;
@@ -126,19 +126,13 @@ function Hero() {
   const gait = useRef({ move: 0, run: 0, phase: 0, pitch: 0, pitchV: 0, bank: 0 });
 
   useEffect(() => {
-    const made: { dispose(): void }[] = [];
-    scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.name === 'body-mesh' && !Array.isArray(m.material)) {
-        const geo = markShirt(m.geometry);
-        const hm = shirtMaterial(m.material);
-        made.push(geo, hm);
-        m.geometry = geo;
-        m.material = hm;
-      }
-      if (m.name === 'head-mesh' && !Array.isArray(m.material)) made.push((m.geometry = hideFeatures(m.geometry, 0.37, 0.45)), (m.material = skinMaterial(m.material)));
-    });
-    return () => made.forEach((m) => m.dispose());
+    const was: [THREE.Mesh, THREE.BufferGeometry, THREE.Material | THREE.Material[]][] = [];
+    scene.traverse((o) => { const m = o as THREE.Mesh; if (m.name === 'body-mesh' || m.name === 'head-mesh') was.push([m, m.geometry, m.material]); });
+    const made = dressHero(scene);
+    return () => {
+      made.forEach((m) => m.dispose());
+      for (const [m, geometry, material] of was) Object.assign(m, { geometry, material }); // a second run starts from the model
+    };
   }, [scene]);
 
   useFrame((state, dt) => {
@@ -299,7 +293,7 @@ function Stranger({ index }: { index: number }) {
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh || m.parent === face) return;
-      original.current.set(m, m.material);
+      original.current.set(m, worn(m.material as THREE.Material));
       if (m.name === 'head-mesh') {
         headOriginal.current = m.geometry;
         headGhost.current = hideFeatures(m.geometry, 0.37, 0.545);

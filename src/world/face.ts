@@ -47,6 +47,8 @@ export function scaredFace() {
   face.children[8].scale.y = -1;
   face.children[8].position.y = 0.8;
   for (const side of [-1, 1]) face.add(oval('#F2788F', side * 0.112, 0.425, 0.17, 0.04, 0.024));
+  // The round whites of the drawings in src/ui/Art.tsx.
+  for (const side of [-1, 1]) face.add(oval('#EFEAEE', side * 0.062, 0.482, 0.169, 0.076, 0.088));
   return face;
 }
 
