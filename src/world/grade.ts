@@ -4,10 +4,10 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 export function gradePass(): ShaderPass {
   return new ShaderPass({
     name: 'Grade',
-    uniforms: { tDiffuse: { value: null }, uFear: { value: 0 }, uTime: { value: 0 } },
+    uniforms: { tDiffuse: { value: null }, uFear: { value: 0 }, uTime: { value: 0 }, uMist: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */ `
-      uniform sampler2D tDiffuse; uniform float uFear, uTime; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform float uFear, uTime, uMist; varying vec2 vUv;
       void main() {
         vec2 d = vUv - 0.5; float r = dot(d, d);
         vec2 off = d * r * 0.022 * uFear;
@@ -19,6 +19,7 @@ export function gradePass(): ShaderPass {
         c *= mix(vec3(0.93, 0.98, 1.1), vec3(1.05, 1.0, 0.93), smoothstep(0.05, 0.65, l));
         c = mix(vec3(l), c, 1.12 - 1.6 * uFear * r);
         c *= 1.0 - r * (0.55 + 0.75 * uFear);
+        c = mix(c, vec3(0.2, 0.235, 0.275), uMist); // between two scenes
         c += (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012; // breaks up bands in the fog
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
         #include <colorspace_fragment>

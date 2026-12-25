@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { fx, game, found, pause, progress, replay, talk, tick, view } from '../game/run';
+import { daylight, fx, game, found, pause, progress, replay, talk, tick, view } from '../game/run';
 import { LiveWorldHud } from '../ui/LiveHud';
 import { useLive } from '../ui/useLive';
 import { hero, sky as air, time, warmth } from './cold';
@@ -18,7 +18,7 @@ import Extras from './Extras';
 import Effects from './Effects';
 import Air from './Air';
 // Calm he sees the street from above. Fear brings the camera down between the people, and a talk is at eye level.
-const HIGH = new THREE.Vector3(0, 4.2, 9).normalize(), LOW = new THREE.Vector3(0, 2.5, 9).normalize(), FACES = new THREE.Vector3(0, 1.9, 9).normalize();
+const HIGH = new THREE.Vector3(0, 4.2, 9).normalize(), LOW = new THREE.Vector3(0, 2.5, 9).normalize(), FACES = new THREE.Vector3(0, 1.9, 9).normalize(), ABOVE = new THREE.Vector3(0, 3.1, 9).normalize();
 // The world of fear and the same street by daylight, for the replay.
 const FEAR = { sky: new THREE.Color(COLOURS.fog).lerp(new THREE.Color('#C3CEDA'), 0.45), sun: new THREE.Color('#FFDDB0'), power: 2.5, above: new THREE.Color('#BFD6F0'), below: new THREE.Color('#3A4458'), fill: 1.15 };
 const DAY = { sky: new THREE.Color('#8CD0F5'), sun: new THREE.Color('#FFF1D6'), power: 2.8, above: new THREE.Color('#FFFFFF'), below: new THREE.Color('#B9A98C'), fill: 1.6 };
@@ -55,7 +55,7 @@ function Clock() {
 function Rig({ level }: { level: number }) {
   const { gl, scene, camera, size } = useThree();
   const cam = camera as THREE.PerspectiveCamera;
-  const s = useMemo(() => ({ at: new THREE.Vector3(2, 1.2, 0), want: new THREE.Vector3(), look: new THREE.Vector3(), leadX: 0, leadZ: 0, dist: 12, fov: 40, dir: HIGH.clone(), toward: new THREE.Vector3(), title: 1, time: 0, day: NaN }), []);
+  const s = useMemo(() => ({ at: new THREE.Vector3(2, 1.2, 0), want: new THREE.Vector3(), look: new THREE.Vector3(), leadX: 0, leadZ: 0, dist: 12, fov: 40, dir: HIGH.clone(), toward: new THREE.Vector3(), title: 1, time: 0, day: NaN, light: 0, truth: 0, clip: -1, lift: 0 }), []);
   const moon = useMemo(() => { const l = new THREE.DirectionalLight('#CFE3F2', 1.9); l.castShadow = true; l.shadow.mapSize.setScalar(phone ? 512 : 1024); l.shadow.normalBias = 0.05; Object.assign(l.shadow.camera, { left: -SPAN / 2, right: SPAN / 2, top: 16, bottom: -12, far: 60 }); return l; }, []);
   const sky = useMemo(() => new THREE.HemisphereLight(), []);
   const mist = useMemo(mistBanks, []);
@@ -82,12 +82,16 @@ function Rig({ level }: { level: number }) {
   }, [composer, moon]);
   useFrame((_, dt) => {
     const t = (s.time += dt);
-    const day = game.phase === 'replay' || game.phase === 'results';
+    const day = daylight(), again = game.phase === 'replay';
+    // Light changes slowly in both directions. A sudden bright picture hurts.
+    s.light = Math.min(1, Math.max(0, s.light + (day ? dt : -dt) / 1.4));
+    s.truth = s.light * s.light * (3 - 2 * s.light);
     const clear = clearing();
-    const colour = day ? -1 : clear;
-    if (colour !== s.day) {
-      s.day = colour;
-      const look = day ? DAY : FEAR;
+    // The light warms up with the air, up to four fifths of real daylight.
+    const bright = (again ? 0 : 0.8 * clear) * (1 - s.truth) + s.truth;
+    if (Math.abs(bright - s.day) > 0.002 || Number.isNaN(s.day)) {
+      s.day = bright;
+      const look = FEAR, k = bright;
       (scene.background as THREE.Color).copy(look.sky);
       (scene.fog as THREE.Fog).color.copy(look.sky);
       moon.color.copy(look.sun);
@@ -95,20 +99,16 @@ function Rig({ level }: { level: number }) {
       sky.color.copy(look.above);
       sky.groundColor.copy(look.below);
       sky.intensity = look.fill;
-      if (!day) {
-        // The light warms up with the air, up to four fifths of real daylight.
-        const k = 0.8 * clear;
-        (scene.background as THREE.Color).lerp(DAY.sky, k);
-        (scene.fog as THREE.Fog).color.lerp(DAY.sky, k);
-        moon.color.lerp(DAY.sun, k);
-        moon.intensity += (DAY.power - look.power) * k;
-        sky.color.lerp(DAY.above, k);
-        sky.groundColor.lerp(DAY.below, k);
-        sky.intensity += (DAY.fill - look.fill) * k;
-      }
+      (scene.background as THREE.Color).lerp(DAY.sky, k);
+      (scene.fog as THREE.Fog).color.lerp(DAY.sky, k);
+      moon.color.lerp(DAY.sun, k);
+      moon.intensity += (DAY.power - look.power) * k;
+      sky.color.lerp(DAY.above, k);
+      sky.groundColor.lerp(DAY.below, k);
+      sky.intensity += (DAY.fill - look.fill) * k;
     }
     // Every ending he finds gives the whole world more of its colour back for good.
-    warmth.value = day ? 1 : Math.min(1, 0.14 + 0.07 * found.length);
+    warmth.value = again || day ? s.truth : Math.min(1, 0.14 + 0.07 * found.length);
     hero.value.set(view.player.x, 1, view.player.z);
     air.value.copy((scene.fog as THREE.Fog).color);
     if (!reduced) time.value = t;
@@ -129,7 +129,7 @@ function Rig({ level }: { level: number }) {
     const gx = pair ? view.ghosts[gi].x : view.player.x, gz = pair ? view.ghosts[gi].z : view.player.z;
     const mx = (view.player.x + gx) / 2, mz = (view.player.z + gz) / 2;
     // In a talk both stand in the left part of the picture, beside the words.
-    const beside = pair && talk.id && size.width > 900 ? 1.75 : 0;
+    const beside = pair && talk.id && size.width > size.height ? 1.75 : 0;
     s.want.set(mx + s.leadX + beside, pair ? 1.05 : 1.35, mz * (pair ? 1 : 0.9) + s.leadZ);
     if (Math.abs(s.at.x - s.want.x) > 20) s.at.copy(s.want); // a new day, not a camera ride
     s.at.lerp(s.want, k);
@@ -156,14 +156,28 @@ function Rig({ level }: { level: number }) {
       camera.position.y += (tr * 0.35 * (Math.sin(t * 13 + 2) + 0.5 * Math.sin(t * 27))) / 1.5;
       camera.rotateZ(tr * 0.02 * Math.sin(t * 23));
     }
-    if (day) {
-      // A still camera on a pole that turns after him.
-      camera.position.set(replay.midX, 11, 15);
-      s.at.set(replay.midX + (view.player.x - replay.midX) * 0.6, 1, view.player.z * 0.6);
+    if (again) {
+      // Close on the two of them, low while it is fear and from a little higher by daylight.
+      const other = view.ghosts[game.ghosts.findIndex((g) => g.strangerId === replay.moments[replay.index]?.strangerId)] ?? view.player;
+      const gap = Math.min(8, Math.hypot(other.x - view.player.x, other.z - view.player.z)), far = Math.min(1, 8 / Math.max(8, gap));
+      s.want.set(view.player.x + ((other.x - view.player.x) / 2) * far, 1.35, view.player.z + ((other.z - view.player.z) / 2) * far);
+      const clip = replay.index * 2 + (replay.felt ? 0 : 1);
+      if (clip !== s.clip) s.at.copy(s.want); // a cut
+      s.clip = clip;
+      s.at.lerp(s.want, 1 - Math.exp(-3 * dt));
+      s.dist = 7.6 + gap * 0.55 - replay.time * 0.22; // a slow push in
+      camera.position.copy(s.at).addScaledVector(replay.felt ? LOW : ABOVE, s.dist);
       camera.lookAt(s.at);
-    }
-    s.fov = day ? 34 : s.fov + ((game.player.running ? 44 : 40) - s.fov) * (1 - Math.exp(-4 * dt));
-    if (Math.abs(s.fov - cam.fov) > 0.01) { cam.fov = s.fov; cam.updateProjectionMatrix(); }
+    } else s.clip = -1;
+    // A narrow screen sees less to the sides, so the lens gets wider. A talk or a replay moves up, over the words.
+    const tall = cam.aspect < 1;
+    const narrow = (2 * Math.atan(Math.tan(((pair ? 25 : 33) * Math.PI) / 360) / cam.aspect) * 180) / Math.PI;
+    s.lift += ((tall ? (pair && talk.id ? 0.24 : again ? 0.08 : 0) : again ? 0.07 : 0) - s.lift) * k;
+    if (s.lift > 0.002) cam.setViewOffset(size.width, size.height, 0, s.lift * size.height, size.width, size.height);
+    else if (cam.view?.enabled) cam.clearViewOffset();
+    s.fov = again ? 36 : s.fov + ((game.player.running ? 44 : 40) - s.fov) * (1 - Math.exp(-4 * dt));
+    const fov = Math.max(s.fov, Math.min(66, narrow));
+    if (Math.abs(fov - cam.fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     // Snap the moon target to shadow texels so shadow edges do not swim.
     const tx = SPAN / moon.shadow.mapSize.x;
     const sx = Math.round(s.at.x / tx) * tx, sz = Math.round(s.at.z / tx) * tx;
@@ -171,13 +185,14 @@ function Rig({ level }: { level: number }) {
     moon.position.set(sx + 14, 11, sz + 5); // a low morning sun from the side: long shadows, and every brick shows
     moon.target.updateMatrixWorld();
     const fog = scene.fog as THREE.Fog;
-    fog.near = day ? 60 : s.dist * 1.1;
-    fog.far = day ? 220 : Math.max(18, 36 + 38 * clear - 18 * fear) + s.dist * 0.5;
+    fog.near = THREE.MathUtils.lerp(s.dist * 1.1, 60, s.truth);
+    fog.far = THREE.MathUtils.lerp(Math.max(18, 36 + 38 * clear - 18 * fear) + s.dist * 0.5, 220, s.truth);
     mist.group.visible = !day && clear < 1 && level < 2;
     mist.material.opacity = 0.34 * (1 - clear);
     mist.group.children.forEach((m, i) => { m.position.x = s.at.x + ((((i * 7.3 + (reduced ? 0 : t * (0.25 + (i % 3) * 0.12)) - s.at.x) % 44) + 44) % 44) - 22; });
-    grade.uniforms.uFear.value = day ? 0 : fear;
+    grade.uniforms.uFear.value = fear * (1 - s.truth);
     grade.uniforms.uTime.value = t;
+    grade.uniforms.uMist.value = again ? 0.94 * replay.mist * replay.mist * (3 - 2 * replay.mist) : 0;
     // The page at the end of a walk covers everything.
     if (!ended) composer.render(dt);
     (window as unknown as { __stats: { calls: number; triangles: number } }).__stats = { calls: gl.info.render.calls, triangles: gl.info.render.triangles };

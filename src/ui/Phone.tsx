@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
+import { LOOKS } from '../content/looks';
+import { Head } from './Art';
 import './phone.css';
 
 export interface Message { from: string; text: string }
 const SKIN: Record<string, string> = { Sita: '#c2517a', Maya: '#7a63b8', Hari: '#b4622d', Suman: '#2f7d6b', Gita: '#3f73b0', Ram: '#8a7420', Bishnu: '#5d6b78', Anita: '#a8483f' };
-const Face = ({ name }: { name: string }) => <i className="ph-face" style={{ background: SKIN[name] ?? '#5d6b78' }}>{name[0]}</i>;
+const Face = ({ name }: { name: string }) => <i className="ph-face" style={{ background: SKIN[name] ?? '#5d6b78' }}>{LOOKS[name.toLowerCase()] ? <Head who={name.toLowerCase()} /> : name[0]}</i>;
 
 /** The clock on the phone. Class starts at ten. */
 export function wallClock(elapsed: number): string {
