@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { crowd } from '../game/crowd';
-import { found, game, view } from '../game/run';
+import { daylight, found, game, view } from '../game/run';
 import { SOLIDS } from '../game/sim/map';
 import { hero, sky, time } from './cold';
 
@@ -125,7 +125,7 @@ export default function Air() {
     (m.material as THREE.Material).dispose();
   })), [parts]);
   useFrame(({ camera }) => {
-    clear.value = game.phase === 'replay' ? 1 : Math.min(1, 0.075 * found.length);
+    clear.value = daylight() ? 1 : game.phase === 'replay' ? 0 : Math.min(1, 0.075 * found.length);
     parts.hills.position.set(camera.position.x, 12, camera.position.z - 78);
     (parts.hills.material as THREE.ShaderMaterial).uniforms.uAt.value = camera.position.x;
     let n = 0;

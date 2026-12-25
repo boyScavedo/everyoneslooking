@@ -46,7 +46,9 @@ function blend(k: number, dt: number): void {
 }
 
 /** The reality replay after a run. The HUD, camera and sound read this. midX is the middle of his path in the clip. */
-export const replay = { outcome: 'home' as Outcome, met: 0, faces: 0, quiet: '', ending: 'home', fresh: [] as string[], finale: false, moments: [] as ReplayMoment[], index: 0, time: 0, midX: 0, chat: [] as ChatMessage[] };
+export const replay = { outcome: 'home' as Outcome, met: 0, faces: 0, quiet: '', ending: 'home', fresh: [] as string[], finale: false, moments: [] as ReplayMoment[], index: 0, time: 0, midX: 0, chat: [] as ChatMessage[], felt: true, mist: 0 };
+/** Bright day: the results, and the half of a replay that shows what was really said. */
+export const daylight = () => game.phase === 'results' || (game.phase === 'replay' && !replay.felt);
 let frames: ReplayFrame[] = [];
 let events: GameEvent[] = [];
 let sinceFrame = 0;
@@ -285,13 +287,24 @@ export function startReplay(): void {
   replay.moments = pickMoments(frames, events, strangers);
   replay.chat = writeChat(events, strangers, replay.outcome);
   replay.index = 0;
-  replay.time = 0;
   replay.midX = game.player.x;
   game.staying = null;
-  game.ghosts.forEach((g) => { g.mode = 'human'; g.clarity = 3; g.size = 1; }); // by daylight everybody is a person
   fx.trauma = fx.kick = fx.freeze = 0;
   if (!replay.moments.length) return showResults();
   game.phase = 'replay';
+  after = null;
+  replay.mist = 1;
+  half(true);
+}
+/** Mist comes before a change and clears after it, so the picture never jumps and never flashes. */
+let after: (() => void) | null = null;
+export const beat = (felt: boolean): void => { after = () => half(felt); };
+export const nextMoment = (): void => { after = onward; };
+/** Every moment plays twice: how it felt, with ghosts in the grey, then how it was, with people by daylight. */
+function half(felt: boolean): void {
+  replay.felt = felt;
+  replay.time = 0;
+  game.ghosts.forEach((g) => Object.assign(g, felt ? { mode: 'approach', clarity: 0, size: 1.15 } : { mode: 'human', clarity: 3, size: 1 }));
   pose(0);
 }
 export function showResults(): void {
@@ -300,11 +313,14 @@ export function showResults(): void {
   game.player.running = false;
   view.player.speed = 0;
 }
+const FROM = 14; // the first frame shown, just before the two meet
+/** Seconds for each half. The second one has more to read. */
+export const BEAT = { felt: 2.8, real: 4.4 };
 /** Puts everyone where the recording had them. Plays by frame, because the therapist makes the clock jump. */
 function pose(dt: number): void {
   const m = replay.moments[replay.index], last = frames.length - 1;
   const start = frames.findIndex((x) => x.t >= m.from);
-  const f = Math.min(last, start + Math.min(CLIP, replay.time * 10));
+  const f = Math.min(last, start + Math.min(CLIP, FROM + replay.time * 10));
   const a = frames[Math.floor(f)], b = frames[Math.min(last, Math.floor(f) + 1)], k = f % 1;
   const v = view.player, ox = v.x, oz = v.z;
   Object.assign(game.player, a.player);
@@ -316,19 +332,26 @@ function pose(dt: number): void {
     g.z = a.ghosts[i].z + (b.ghosts[i].z - a.ghosts[i].z) * k;
   });
   replay.midX = (frames[start].player.x + frames[Math.min(last, start + CLIP)].player.x) / 2;
-  game.anxiety = m.reason === 'revealed' ? 20 : 80; // his face still shows the fear
+  game.anxiety = replay.felt ? 80 : m.reason === 'revealed' ? 20 : 60; // his face still shows the fear
 }
 function playReplay(dt: number): void {
   replay.time += dt;
-  // A talk stays longer on the screen, there is more to read.
-  if (replay.time < CLIP / 10 + (spoken[replay.moments[replay.index].strangerId ?? '']?.length ?? 0)) return pose(dt);
-  nextMoment();
+  pose(dt);
+  if (after) {
+    replay.mist = Math.min(1, replay.mist + dt / 0.4);
+    if (replay.mist < 1) return;
+    const go = after;
+    after = null;
+    return go();
+  }
+  replay.mist = Math.max(0, replay.mist - dt / 0.9);
+  if (replay.time > (replay.felt ? BEAT.felt : BEAT.real)) nextMoment();
 }
-export function nextMoment(): void {
+function onward(): void {
+  if (replay.felt) return half(false);
   if (replay.index + 1 >= replay.moments.length) return showResults();
   replay.index += 1;
-  replay.time = 0;
-  pose(0);
+  half(true);
 }
 
 const STEP = 1 / 60;
@@ -343,12 +366,18 @@ declare global {
   }
 }
 
+/** The thumb on a phone, read together with the keys. x and z go from -1 to 1. */
+export const touch = { x: 0, z: 0, run: false };
+/** The same as one press of Space or E on the street. */
+export function knock(): void { tapped = true; }
+export function sayHi(): void { if (!game.staying && greet(HELLOS)) game.anxiety = Math.max(0, game.anxiety - 3); }
+
 function readInput(): GameInput {
   const held = (a: string, b: string) => keys.has(a) || keys.has(b);
   return {
-    moveX: (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0),
-    moveZ: (held('KeyS', 'ArrowDown') ? 1 : 0) - (held('KeyW', 'ArrowUp') ? 1 : 0),
-    run: held('ShiftLeft', 'ShiftRight'),
+    moveX: (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0) + touch.x,
+    moveZ: (held('KeyS', 'ArrowDown') ? 1 : 0) - (held('KeyW', 'ArrowUp') ? 1 : 0) + touch.z,
+    run: held('ShiftLeft', 'ShiftRight') || touch.run,
     action: keys.has('Space') || tapped,
   };
 }
@@ -451,9 +480,9 @@ function onKeyDown(e: KeyboardEvent): void {
     if (e.code === 'KeyR') restart();
     else if (go && endT > 0.8) startReplay();
   } else if (e.code === 'Escape') { pause.on = true; door.page = ''; keys.clear(); }
-  else if (e.code === 'Space') tapped = true;
+  else if (e.code === 'Space') knock();
   else if (e.code === 'Tab' || e.code === 'KeyP') togglePhone();
-  else if (e.code === 'KeyE') { if (!game.staying && greet(HELLOS)) game.anxiety = Math.max(0, game.anxiety - 3); }
+  else if (e.code === 'KeyE') sayHi();
   else if (pick >= 0) text(pick);
 }
 

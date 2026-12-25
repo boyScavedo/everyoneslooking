@@ -1,6 +1,6 @@
 'use client';
 
-import { door, game, pause, replay, view, onGameEvent } from '../game/run';
+import { daylight, door, game, pause, replay, view, onGameEvent } from '../game/run';
 import { settings } from './settings';
 
 const MASTER = 0.7;
@@ -149,10 +149,11 @@ export function startSound(): () => void {
     raf = requestAnimationFrame(frame);
     const p = view.player;
     const ph = pause.on ? 'title' : game.phase;
-    const day = ph === 'replay' || ph === 'results';
+    const day = !pause.on && daylight();
     const page = ph === 'title' || ph === 'results'; // a full page covers the street, so the street is silent
-    if (day && out && (ph !== lastPhase || replay.index !== lastClip)) play('ui-click.mp3', 0.4, out.sfx);
-    lastClip = replay.index;
+    const clip = replay.index * 2 + (replay.felt ? 0 : 1);
+    if ((ph === 'replay' || day) && out && (ph !== lastPhase || clip !== lastClip)) play('ui-click.mp3', 0.4, out.sfx);
+    lastClip = clip;
     if (ph === 'street' && lastPhase !== 'street' && lastPhase !== 'stay' && lastPhase !== 'therapist') {
       goods = 0;
       if (out) play('ui-click.mp3', 0.5, out.sfx);
@@ -179,7 +180,7 @@ export function startSound(): () => void {
       bar += 1;
     }
     out.sfx.gain.setTargetAtTime(settings.sound, now, 0.05);
-    out.birds.gain.setTargetAtTime(ph === 'replay' ? 0.5 : 0, now, 0.15);
+    out.birds.gain.setTargetAtTime(ph === 'replay' && day ? 0.5 : 0, now, 0.15);
     out.air.gain.setTargetAtTime((page ? 0 : day ? 0.1 : 1) * settings.sound, now, page ? 0.12 : 0.4);
 
     const footTarget = ph === 'street' || ph === 'replay' ? clamp(p.speed / WALK, 0, 1) * 0.5 : 0;

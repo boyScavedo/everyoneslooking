@@ -1,36 +1,67 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CAPTIONS, ENDINGS, ENDING_LIST, FINALE, PLACES, SECRETS, THOUGHTS, morning, type Found } from '../content/story';
-import { ai, begin, door, endTalk, forget, found, game, nextIntro, nextMorning, onGameEvent, pause, pride, progress, replay, restart, say as reply, sayOwn, nextMoment, showResults, spoken, startReplay, strangers, talk, toMenu } from '../game/run';
+import { BEAT, ai, beat, begin, door, endTalk, forget, found, game, nextIntro, nextMorning, onGameEvent, pause, pride, progress, replay, restart, say as reply, sayOwn, nextMoment, showResults, spoken, startReplay, strangers, talk, toMenu } from '../game/run';
 import { TYPED } from '../ai/talk';
 import { crowd } from '../game/crowd';
-import { DOOR } from '../game/sim/map';
-import { corner } from '../game/sim/step';
 import { Chat } from './Phone';
 import { music, toggleMusic } from './sound';
-import { Crowd, Eyes, Leaving, Morningscape, Picture, Resting, Portrait, type Mood } from './Art';
+import { Crowd, Head, Oo, Eyes, Leaves, Leaving, Morningscape, Picture, Resting, Portrait, type Mood } from './Art';
 import { change, settings } from './settings';
 import type { Place } from '../shared/types';
+import { Touch, offer } from './Touch';
 import { useLive } from './useLive';
 import './story.css';
 
 const nameOf = (id: string | null) => strangers.find((s) => s.id === id)?.name ?? 'Someone';
 const Key = ({ children }: { children: ReactNode }) => <kbd className="st-key">{children}</kbd>;
 
-/** The menu: play, what he has found, settings. */
+const uiScale = () => Number(document.documentElement.style.getPropertyValue('--ui')) || 1;
+/** The menu is the game in small: grey students stare and say what he fears. Point at one, and it is a person who says something else. */
 function Menu() {
-  const page = useLive(() => door.page, 60);
-  const proud = pride();
+  const page = useLive(() => door.page, 60), friends = useLive(() => progress.facesMet.slice(), 200);
+  const [met, setMet] = useState<string[]>([]);
+  const [say, setSay] = useState<{ who: string; real: boolean; x: number; y: number } | null>(null);
+  const [near, setNear] = useState(false);
+  const busy = useRef(0), flip = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const known = [...new Set([...friends, ...met])], proud = pride();
+  const speak = (who: string, el: Element, real: boolean) => {
+    const r = el.getBoundingClientRect(), ui = uiScale();
+    setSay({ who, real, x: Math.min(innerWidth / ui - 140, Math.max(140, (r.x + r.width / 2) / ui)), y: Math.max(76, r.y / ui - 4) });
+  };
+  const meet = (who: string, el: Element) => {
+    clearTimeout(flip.current);
+    busy.current = performance.now();
+    const learn = () => { speak(who, el, true); setMet((m) => (m.includes(who) ? m : [...m, who])); };
+    if (known.includes(who)) return learn();
+    speak(who, el, false);
+    flip.current = setTimeout(learn, 900);
+  };
+  const grey = strangers.filter((s) => !known.includes(s.id)).map((s) => s.id).join();
+  useEffect(() => {
+    if (page) return;
+    const id = setInterval(() => {
+      if (performance.now() - busy.current < 4500) return;
+      const list = grey.split(',').filter(Boolean), who = list[Math.floor(Math.random() * list.length)], el = who && document.querySelector(`[data-who="${who}"]`);
+      if (el) speak(who, el, false); else setSay(null);
+    }, 3300);
+    return () => { clearInterval(id); clearTimeout(flip.current); };
+  }, [page, grey]);
   if (page === 'book') return <Book />;
   if (page === 'settings') return <Settings />;
+  const line = say && strangers.find((s) => s.id === say.who);
   return (
     <section className="st-menu">
-      <Crowd pride={proud} />
-      <h1>Everyone&apos;s<br />Looking{proud >= 0.7 ? '!' : proud >= 0.35 ? '?' : ''}</h1>
+      <Crowd known={known} mood={near ? 'hopeful' : known.length > 5 || proud >= 0.7 ? 'proud' : known.length > 2 ? 'shy' : 'worried'} onMeet={meet} />
+      {say && line && <p key={say.who + say.real} className={'st-bubble wh-say ' + (say.real ? 'wh-real' : 'wh-mind')} style={{ left: say.x, top: say.y }}>{say.real && <b>{line.name}</b>}{line.lines[say.real ? 3 : 0]}</p>}
+      <h1 aria-label="Everyone's Looking"><span aria-hidden="true">Everyone&apos;s<br />L<Oo />king{proud >= 0.7 ? '!' : proud >= 0.35 ? '?' : ''}</span></h1>
+      <p className="st-hook">All you have to do is walk to class.</p>
       <nav>
-        <button type="button" className="st-play" onClick={(e) => { e.currentTarget.blur(); begin(); }}>{progress.last ? `Day ${progress.day}` : 'Play'}</button>
-        <button type="button" onClick={() => { door.page = 'book'; }}>Endings <small>{found.length} of {ENDING_LIST.length + SECRETS.length}</small></button>
-        <button type="button" onClick={() => { door.page = 'settings'; }}>Settings</button>
+        <button type="button" className="st-play" onPointerEnter={() => setNear(true)} onPointerLeave={() => setNear(false)} onClick={(e) => { e.currentTarget.blur(); begin(); }}>Play<small>Day {progress.day}</small></button>
+        <button type="button" className="st-shelf" onClick={() => { door.page = 'book'; }}>
+          <i aria-hidden="true">{[...found.slice(-2), ''].map((id, n) => <s key={n}>{id ? <Picture id={id} /> : '?'}</s>)}</i>Endings <small>{found.length} of {ENDING_LIST.length + SECRETS.length}</small>
+        </button>
+        <button type="button" className="st-plain" onClick={() => { door.page = 'settings'; }}>Settings</button>
       </nav>
     </section>
   );
@@ -65,6 +96,7 @@ function Settings() {
       {slide('Text and button size', now.size, (size) => change({ size }), 0.8, 1.3)}
       {slide('Camera shake', now.shake, (shake) => change({ shake }))}
       <p className="st-keys"><Key>WASD</Key> walk <Key>Shift</Key> run <Key>Space</Key> talk <Key>E</Key> say hi <Key>Tab</Key> phone <Key>Esc</Key> pause</p>
+      <p className="st-thumbs">Drag anywhere to walk, pull further to run. Tap the phone in the corner to open it.</p>
       <button type="button" className="st-erase" onClick={() => { if (sure) forget(); setSure(!sure); }}>{sure ? 'Really erase every day and ending?' : 'Erase progress'}</button>
     </section>
   );
@@ -110,15 +142,6 @@ function Morning() {
   );
 }
 
-function hint(): string {
-  const p = game.player;
-  if (game.phase !== 'street' || talk.id) return '';
-  if (game.ghosts.some((g) => g.mode !== 'human' && Math.hypot(g.x - p.x, g.z - p.z) < 2.2)) return 'Space to talk. Or walk around.';
-  if (corner.at >= 0) return corner.left[corner.at] > 1 ? 'Stay here a moment. Nobody can see you.' : CAPTIONS.quietDone;
-  if (crowd.near >= 0 && crowd.time <= 0 && !crowd.greeted.has(crowd.near)) return 'E to say hi';
-  if (!game.therapistUsed && Math.abs(p.x - DOOR.x) < 1.8 && p.z < -5.6) return 'Press Space to knock';
-  return '';
-}
 const placeAt = (x: number): Place => (x < 40 ? 'lane' : x < 80 ? 'teaShop' : 'college');
 
 /** What the person said. While he is too scared he hears it wrong, and holding still brings the real words in one by one. */
@@ -168,7 +191,7 @@ function Talking() {
   const replies = talk.node?.replies ?? talk.tree.replies, lines = strangers.find((s) => s.id === id)?.lines;
   return (
     <div className="st-talk st-thoughts">
-      <small>{nameOf(id)}{live && <em>written live by AI</em>}<i aria-label={`${round} of 2`}>{[0, 1].map((n) => <s key={n} className={n < round ? 'st-on' : undefined} />)}</i></small>
+      <small><Head who={id} />{nameOf(id)}{live && <em>written live by AI</em>}<i aria-label={`${round} of 2`}>{[0, 1].map((n) => <s key={n} className={n < round ? 'st-on' : undefined} />)}</i></small>
       {round === 0
         ? <p className="st-answer st-heard">{lines?.[0]}</p>
         : <div key={round}><p className="st-said">You: {talk.you} <b className={talk.kind === 2 ? 'st-worse' : 'st-better'}>{talk.half ? 'Barely easier. You answered your fear.' : ['Easier to breathe', 'A little easier', 'Anxiety up'][talk.kind]}</b></p><Heard />{over && <p className="st-truth">At the start, {nameOf(id)} really said: <b>{lines?.[3]}</b></p>}</div>}
@@ -181,7 +204,7 @@ function Talking() {
 
 /** What he reads while walking: where he is, what to press, one line after something happened. */
 function Walking() {
-  const live = useLive(() => ({ hint: hint(), place: placeAt(game.player.x), fear: Math.round(Math.max(0, game.anxiety - 30) / 7) / 10, tense: game.anxiety >= 70, talking: talk.id !== null, known: game.ghosts.filter((g) => g.mode === 'human').length, hello: crowd.time > 0 ? crowd.text : '' }), 60);
+  const live = useLive(() => ({ hint: offer(), place: placeAt(game.player.x), fear: Math.round(Math.max(0, game.anxiety - 30) / 7) / 10, tense: game.anxiety >= 70, talking: talk.id !== null, known: game.ghosts.filter((g) => g.mode === 'human').length, hello: crowd.time > 0 ? crowd.text : '' }), 60);
   const [caption, setCaption] = useState({ text: '', id: 0 });
   const say = (text: string) => setCaption((c) => ({ text, id: c.id + 1 }));
   useEffect(() => onGameEvent((e) => {
@@ -210,13 +233,14 @@ function Walking() {
   useEffect(() => { if (live.tense) say(CAPTIONS.tense); }, [live.tense]);
   return (
     <>
+      <Touch />
       <div className={'st-vignette' + (live.fear > 0.3 ? ' st-beat' : '')} style={{ opacity: live.fear * 0.55 }} />
       {title.kind === 'pride' ? <div key="proud" className="st-glow"><Eyes level={1} proud /></div> : <Eyes level={live.talking ? 0 : live.fear} />}
       {title.text && !live.talking && <p key={title.kind} className={'st-title st-' + title.kind}>{title.text}</p>}
       <div key={live.place} className="st-place"><b>{PLACES[live.place].name}</b><i>{PLACES[live.place].thought}</i></div>
       {live.hello && !live.talking && <p className="st-hello">{live.hello}</p>}
       {caption.text && !live.talking && !live.hello && <p key={caption.id} className="st-caption">{caption.text}</p>}
-      {live.hint && <p className="st-hint">{live.hint}</p>}
+      {live.hint.text && <p key={live.hint.text} className={'st-hint' + (live.hint.act ? ' st-act' : '')}>{live.hint.key && <Key>{live.hint.key}</Key>}{live.hint.text}</p>}
       <Talking />
     </>
   );
@@ -251,51 +275,50 @@ function Ended() {
   );
 }
 
-/** Three clips by daylight. First what he heard, then what was said. */
+/** Everybody he met, twice: grey, with the words he heard, then by daylight with the words they said. The words hang over their heads. */
 function Replay() {
-  const { index, late } = useLive(() => ({ index: replay.index, late: replay.time > 1.9 }));
+  const { index, felt } = useLive(() => ({ index: replay.index, felt: replay.felt }), 40);
   const moment = replay.moments[index];
   const who = strangers.find((s) => s.id === moment?.strangerId);
   if (!moment) return null;
-  const stayed = moment.reason === 'revealed';
+  const how = moment.reason === 'revealed' ? 'You stopped for' : moment.reason === 'home' ? 'You went home past' : who && spoken[who.id] ? 'You pushed away' : 'You walked around';
+  const half = (on: boolean, text: string) => <button type="button" aria-pressed={felt === on} onClick={(e) => { e.currentTarget.blur(); beat(on); }}>{text}</button>;
   return (
-    <>
-      <div key={index} className="st-flash" />
-      <div className="st-frame" />
-      <p className="st-rec">What really happened<i aria-label={`${index + 1} of ${replay.moments.length}`}>{replay.moments.map((_, n) => <s key={n} className={n <= index ? 'st-on' : undefined} />)}</i></p>
-      {who && (
-        <div key={'words' + index} className="st-words">
-          <small>{stayed ? 'You stopped for' : spoken[who.id] ? 'You pushed away' : 'You walked around'} <b>{who.name}</b></small>
-          <p className="st-was">You heard: <s>{who.lines[0]}</s></p>
-          <p className={'st-real' + (late || stayed ? ' st-on' : '')}>{who.lines[3]}</p>
-          {spoken[who.id] && <ul>{spoken[who.id].map((s) => <li key={s.you}><b>{s.you}</b>{s.heard}</li>)}</ul>}
-        </div>
-      )}
-      <div className="st-skips">
-        <button type="button" className="st-skip" onClick={(e) => { e.currentTarget.blur(); nextMoment(); }}><Key>Space</Key>Next</button>
-        <button type="button" className="st-skip" onClick={(e) => { e.currentTarget.blur(); showResults(); }}><Key>Esc</Key>Skip all</button>
+    <div className={'rp ' + (felt ? 'rp-felt' : 'rp-true')}>
+      <div className="st-vignette" style={{ opacity: felt ? 0.7 : 0 }} /><Eyes level={felt ? 0.75 : 0} />
+      <p className="rp-top">What really happened<i aria-label={`${index + 1} of ${replay.moments.length}`}>{replay.moments.map((_, n) => <s key={n} className={n <= index ? 'st-on' : undefined} />)}</i></p>
+      <button type="button" className="rp-skip" onClick={(e) => { e.currentTarget.blur(); showResults(); }}><Key>Esc</Key>Skip all</button>
+      <div className="rp-strip">
+        <p>{who && <small>{how} {who.name}</small>}<b key={String(felt)}>{felt ? 'What you heard' : `What ${who?.name ?? 'they'} really said`}</b></p>
+        <div className="rp-switch" role="group" aria-label="Which side to watch">{half(true, 'In your head')}{half(false, 'For real')}<i key={index + String(felt)} style={{ animationDuration: (felt ? BEAT.felt : BEAT.real) + 's' }} /></div>
+        <button type="button" className="rp-next" onClick={(e) => { e.currentTarget.blur(); nextMoment(); }}><Key>Space</Key>{felt ? 'Next' : index + 1 < replay.moments.length ? 'Next person' : 'Finish'}</button>
       </div>
-    </>
+    </div>
   );
 }
 
+const NIGHT = ['home', 'screen'], DUSK = ['late', 'gate', 'around'];
 /** How it ended today, and what the group writes about it. */
 function Results() {
   const end = ENDING_LIST.find((e) => e.id === replay.ending) ?? ENDING_LIST[1];
   const secret = SECRETS.find((s) => replay.fresh.includes(s.id));
   return (
-    <section className="st-results">
-      <div className="st-pic"><Picture id={end.id} /></div>
-      <div className="st-tale">
-        <p className="st-day">Day {progress.day - 1}{replay.fresh.includes(end.id) && <b>New ending</b>}</p>
+    <section className={'rs' + (NIGHT.includes(end.id) ? ' rs-night' : DUSK.includes(end.id) ? ' rs-dusk' : '')}>
+      <Leaves />
+      <figure className="rs-photo">
+        <div><Picture id={end.id} /></div>
+        <figcaption>Day {progress.day - 1}</figcaption>
+        {replay.fresh.includes(end.id) && <b className="rs-stamp">New ending</b>}
+      </figure>
+      <div className="rs-tale">
         <h2>{end.name}</h2>
         {replay.finale ? FINALE.map((line) => <p key={line}>{line}</p>) : <p>{end.text}</p>}
-        {secret && <p className="st-new">Secret found: {secret.name}</p>}
-        <ul aria-label="Class group">{replay.chat.slice(-2).map((m) => <li key={m.text}><b>{m.from}</b>{m.text}</li>)}</ul>
+        {secret && <p className="rs-secret">Secret found: {secret.name}</p>}
         <nav>
           <button type="button" className="st-play" onClick={(e) => { e.currentTarget.blur(); nextMorning(); }}>Next morning</button>
           <button type="button" onClick={toMenu}>Menu</button>
         </nav>
+        <ul aria-label="Class group">{replay.chat.slice(-2).map((m) => <li key={m.text}><b>{m.from}</b>{m.text}</li>)}</ul>
       </div>
     </section>
   );

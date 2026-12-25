@@ -2,17 +2,19 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { found, game, view } from '../game/run';
+import { CROWD, LOOKS } from '../content/looks';
+import { daylight, found, game, talk, view } from '../game/run';
 import { crowd } from '../game/crowd';
 import { corner } from '../game/sim/step';
 import { QUIET, pushOut } from '../game/sim/map';
-import { chill, worn } from './cold';
-import { hideFeatures } from './face';
+import { chill, warmth, worn } from './cold';
+import { HABITS, POOL, WALKS as WAYS } from './motion';
 import { useClone } from './People';
+import { STUDENT_MODEL, passerOf, studentMaterial } from './students';
 
 /** People busy with their own day: friends walking together, groups talking, someone waiting. Grey until he says hi. */
-const MODELS = ['female-a', 'male-c', 'female-e', 'male-f', 'female-b', 'male-g', 'female-f', 'male-d', 'female-c', 'male-e'].map((m) => 'character-' + m);
+const looks = [...CROWD, ...['ram', 'gita', 'hari', 'maya', 'suman', 'sita'].map((id) => ({ ...LOOKS[id], top: LOOKS[id].bag, bag: LOOKS[id].top }))]; // the hair of the story, other clothes
+const cold = chill(studentMaterial, 'person'), REDUCED = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const STRIDE = 1.6; // metres in one walk cycle, as WALK_STRIDE in People.tsx
 const EDGE = { x0: 3, x1: 113, z: 6.7 }; // houses, hedge and college wall start behind this
 // Friends out for a walk: from x, to x, z, metres a second, how many, seconds they wait at each end.
@@ -106,34 +108,18 @@ function moveAll(dt: number): void {
   });
 }
 const NO_FACE = () => new THREE.Group();
-/** Body and head of one model as a single mesh, so a person costs one draw. With a face, and without one. */
-const looks = new Map<string, { faced: THREE.BufferGeometry; blank: THREE.BufferGeometry; cold: THREE.Material; warm: THREE.Material }>();
-function lookOf(model: string, body: THREE.SkinnedMesh, head: THREE.SkinnedMesh) {
-  let look = looks.get(model);
-  if (!look) {
-    const join = (top: THREE.BufferGeometry) => mergeGeometries([body.geometry, top].map((g) => {
-      const c = g.clone();
-      for (const name of Object.keys(c.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(name)) c.deleteAttribute(name);
-      return c;
-    }));
-    const cold = chill(body.material as THREE.Material, 'person');
-    looks.set(model, (look = { faced: join(head.geometry), blank: join(hideFeatures(head.geometry, 0.37, 0.545)), cold, warm: worn(body.material as THREE.Material) }));
-  }
-  return look;
-}
-
 /** Drained by fear. In their own colours by daylight, or once he has said hi. */
 function useExtra(index: number) {
-  const id = MODELS[index % MODELS.length], model = useClone(id, NO_FACE);
+  const model = useClone(STUDENT_MODEL, NO_FACE);
   const paint = useMemo(() => {
     const body = model.scene.getObjectByName('body-mesh') as THREE.SkinnedMesh, head = model.scene.getObjectByName('head-mesh') as THREE.SkinnedMesh;
-    const look = lookOf(id, body, head);
+    const look = (model.scene.userData.look ??= passerOf(looks[(index * 4) % looks.length], body.geometry, head.geometry));
     head.visible = false;
-    return (day: boolean) => { body.geometry = day ? look.faced : look.blank; body.material = day ? look.warm : look.cold; };
-  }, [model.scene, id]);
+    return (day: boolean) => { body.geometry = day ? look.faced : look.blank; body.material = day ? worn(studentMaterial) : cold; };
+  }, [model.scene, index]);
   const wasDay = useRef<boolean | null>(null);
   return { ...model, dress: () => {
-    const day = game.phase === 'replay' || game.phase === 'results' || crowd.greeted.has(index)
+    const day = (daylight() && warmth.value > 0.5) || crowd.greeted.has(index)
       || ((index * 7) % PLANS.length) / PLANS.length < (found.length - 2) / 12 // with every ending more of them keep their colours
       || view.ghosts.some((g, i) => game.ghosts[i].mode === 'human' && Math.hypot(g.x - bodies[index].x, g.z - bodies[index].z) < 8.5); // where the street has its colour back, so do they
     if (day !== wasDay.current) paint((wasDay.current = day));
@@ -142,23 +128,29 @@ function useExtra(index: number) {
 
 
 function Someone({ index }: { index: number }) {
-  const { scene, actions, play, pose, dress } = useExtra(index);
-  const b = bodies[index];
+  const { scene, actions, mixer, mover, play, dress } = useExtra(index);
+  const b = bodies[index], way = WAYS[(index * 3 + 1) % WAYS.length], habits = HABITS[(index * 5) % HABITS.length];
   const wasWalking = useRef(false);
-  useFrame(({ camera }, dt) => {
+  useFrame(({ camera, clock: c }, dt) => {
     // Nobody stands right in front of the lens when the camera comes close.
-    scene.visible = Math.abs(b.x - view.player.x) < 21 && (b.z < view.player.z + 1 || Math.hypot(camera.position.x - b.x, camera.position.z - b.z) > 3.9);
+    scene.visible = Math.abs(b.x - view.player.x) < Math.min(21, 7 + 9 * (camera as THREE.PerspectiveCamera).aspect) && (b.z < view.player.z + 1 || Math.hypot(camera.position.x - b.x, camera.position.z - b.z) > 3.9);
+    const apart = Math.abs(b.x - view.player.x);
+    if ((talk.id || game.phase === 'replay') && (b.z > view.player.z - 0.6 ? apart < 8 : apart < 3.2 && b.z > view.player.z - 4)) scene.visible = false; // the two who talk have the picture to themselves
     if (!scene.visible) return;
     dress();
     const speed = Math.hypot(b.vx, b.vz);
     // Two limits, so a slow person does not flicker between standing and walking.
     wasWalking.current = speed > (wasWalking.current ? 0.18 : 0.35);
-    if (wasWalking.current) play('walk', Math.max(0.45, (speed * (actions.walk?.getClip().duration ?? 1)) / STRIDE));
-    else if (b.gesture) play(index % 2 && actions['interact-right'] ? 'interact-right' : 'emote-yes', 0.55 + (index % 3) * 0.1);
-    else play('idle', 0.75 + (index % 4) * 0.12);
+    if (wasWalking.current) play('walk', Math.max(0.45, (speed * (actions.walk?.getClip().duration ?? 1)) / (STRIDE * way.legs)));
+    else play('idle', 0.5 + (index % 4) * 0.12);
     scene.position.set(b.x, 0, b.z);
     scene.rotation.y = b.turn;
-    pose(dt, crowd.talking === index);
+    mover.start(mixer, dt);
+    if (!REDUCED) {
+      mover.act(wasWalking.current ? POOL.none : b.gesture ? POOL.tells : PLANS[index].size > 1 ? POOL.hears : habits, Math.min(dt, 1 / 30), b.gesture ? 0.5 : 2.4);
+      if (wasWalking.current) mover.gait(way.draw, 1, c.elapsedTime + index);
+    }
+    mover.finish(crowd.talking === index, wasWalking.current ? way.legs : 1);
   });
   return <primitive object={scene} />;
 }
@@ -168,7 +160,7 @@ function Corner({ index }: { index: number }) {
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#8fe0c8', transparent: true, depthWrite: false }), []);
   const q = QUIET[index];
   useFrame(({ clock: c }) => {
-    const day = game.phase === 'replay' || game.phase === 'results';
+    const day = daylight();
     mat.opacity = day ? 0 : (0.1 + 0.4 * (corner.left[index] / 40)) * (0.85 + 0.15 * Math.sin(c.elapsedTime * 1.6));
   });
   return <mesh position={[q.x, 0.03, q.z]} rotation={[-Math.PI / 2, 0, 0]} material={mat}><ringGeometry args={[q.r - 0.22, q.r, 48]} /></mesh>;
