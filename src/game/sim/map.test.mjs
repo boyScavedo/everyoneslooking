@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DOOR, GATE_HALF, HALF, SOLIDS, pushOut } from './map.ts';
 import { createRun, step } from './step.ts';
-import { strangers, GATE_LINES } from '../../content/story.ts';
+import { strangers } from '../../content/story.ts';
+import { TALKS } from '../../content/talks.ts';
 
 const progress = { version: 1, facesMet: [], fledLastRun: [], skills: [], classArrivals: 0, day: 1 };
 const input = (over) => ({ moveX: 0, moveZ: 0, run: false, action: false, ...over });
@@ -47,7 +48,7 @@ test('yesterday changes the ghosts, the inner voice changes the start', () => {
   assert.equal(s.anxiety, 20);
 });
 test('story lines are short and never say the forbidden words', () => {
-  const all = [...strangers.map((s) => s.lines), ...GATE_LINES].flat();
+  const all = strangers.flatMap((s) => TALKS[s.id].flatMap((t) => t.lines));
   for (const l of all) assert.ok(l.length <= 60 && !/\b(die|dead|death)\b/i.test(l), l);
   assert.equal(strangers.length, 8);
 });

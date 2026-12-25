@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CAPTIONS, ENDINGS, ENDING_LIST, FINALE, PLACES, SECRETS, THOUGHTS, morning, type Found } from '../content/story';
-import { begin, door, endTalk, forget, found, game, nextIntro, nextMorning, onGameEvent, pause, pride, progress, replay, restart, say as reply, nextMoment, showResults, spoken, startReplay, strangers, talk, toMenu } from '../game/run';
+import { ai, begin, door, endTalk, forget, found, game, nextIntro, nextMorning, onGameEvent, pause, pride, progress, replay, restart, say as reply, sayOwn, nextMoment, showResults, spoken, startReplay, strangers, talk, toMenu } from '../game/run';
+import { TYPED } from '../ai/talk';
 import { crowd } from '../game/crowd';
 import { DOOR } from '../game/sim/map';
 import { corner } from '../game/sim/step';
@@ -120,19 +121,60 @@ function hint(): string {
 }
 const placeAt = (x: number): Place => (x < 40 ? 'lane' : x < 80 ? 'teaShop' : 'college');
 
-/** Three rounds of three things to say. Written for this moment by the AI, or saved. */
+/** What the person said. While he is too scared he hears it wrong, and holding still brings the real words in one by one. */
+function Heard() {
+  const { line, twisted, calm } = useLive(() => ({ line: talk.line, twisted: talk.twisted, calm: talk.calm }), 40);
+  if (!twisted) return <p key={line} className="st-answer">{line}</p>;
+  const real = line.split(' '), wrong = twisted.split(' '), n = Math.floor(calm * real.length);
+  const hold = (on: boolean) => () => { talk.hold = on; };
+  return (
+    <button type="button" className="st-listen" aria-live="off" onPointerDown={hold(true)} onPointerUp={hold(false)} onPointerLeave={hold(false)}>
+      <span className="st-answer"><b>{real.slice(0, n).join(' ')}</b> <i style={{ filter: `blur(${(0.6 + calm * 2.4).toFixed(1)}px)` }}>{wrong.slice(Math.round(calm * wrong.length)).join(' ')}</i></span>
+      <small><Key>Space</Key>Hold still and listen. That may not be what they said.<s style={{ transform: `scaleX(${calm})` }} /></small>
+    </button>
+  );
+}
+
+/** His own words. Only there while the AI answers. */
+function OwnWords() {
+  const typed = useLive(() => talk.typed, 40);
+  if (typed === 'none') return <p className="st-said">You open your mouth. Nothing comes out.</p>;
+  if (typed === 'wait') return <p className="st-said">You said it. You wait...</p>;
+  if (typed !== 'open') return <button type="button" onClick={() => { talk.typed = 'open'; }}><Key>4</Key><b>Say it in your own words</b></button>;
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); sayOwn(String(new FormData(e.currentTarget).get('words') ?? '')); }}>
+      <input name="words" type="text" aria-label="Your own words" autoFocus autoComplete="off" maxLength={TYPED} placeholder="Say something" onKeyDown={(e) => { if (e.key === 'Escape') talk.typed = ''; }} />
+      <button type="submit">Say it</button>
+    </form>
+  );
+}
+
+/** Real help. The words he typed were not sent and are not kept. */
+const Care = () => (
+  <div className="st-talk st-thoughts" role="alertdialog" aria-label="Real help">
+    <h2>This sounds heavier than a game.</h2>
+    <p>If it is about you, please talk to a person today. What you typed was not sent anywhere.</p>
+    <p><b>Nepal: call 1166</b> (suicide prevention helpline) or <b>1145</b> (call or text, day and night). In danger right now: <b>102</b>.</p>
+    <p>Anywhere else: <a href="https://findahelpline.com" target="_blank" rel="noreferrer">findahelpline.com</a></p>
+    <button type="button" onClick={() => { talk.care = false; }}><b>Back to the street</b></button>
+  </div>
+);
+
+/** Two choices, each one leads somewhere else. Written ahead by the AI, or saved. */
 function Talking() {
-  const { id, round, live } = useLive(() => ({ id: talk.id, round: talk.round, live: talk.live }), 40);
+  const { id, round, live, over, care, own } = useLive(() => ({ id: talk.id, round: talk.round, live: talk.live, over: talk.over, care: talk.care, own: ai.ok }), 40);
   if (!id) return null;
-  const { replies } = talk.lines.rounds[Math.min(round, 2)], said = strangers.find((s) => s.id === id)?.lines;
+  if (care) return <Care />;
+  const replies = talk.node?.replies ?? talk.tree.replies, lines = strangers.find((s) => s.id === id)?.lines;
   return (
     <div className="st-talk st-thoughts">
-      <small>{nameOf(id)}{live && <em>written live by AI</em>}<i aria-label={`${round} of 3`}>{[0, 1, 2].map((n) => <s key={n} className={n < round ? 'st-on' : undefined} />)}</i></small>
-      {round === 0 && <p className="st-answer st-heard">{said?.[0]}</p>}
-      {round > 0 && <div key={round}><p className="st-said">You: {talk.you} <b className={talk.kind === 2 ? 'st-worse' : 'st-better'}>{['Easier to breathe', 'A little easier', 'Anxiety up'][talk.kind]}</b></p><p className="st-answer">{talk.heard}</p>{round === 3 && <p className="st-truth">At the start, {nameOf(id)} really said: <b>{said?.[3]}</b></p>}</div>}
-      {round < 3
-        ? talk.order.map((kind, i) => <button key={round + replies[kind]} type="button" onClick={() => reply(i)}><Key>{i + 1}</Key><b>{replies[kind]}</b></button>)
-        : <button type="button" onClick={endTalk}><Key>Space</Key><b>Walk on</b></button>}
+      <small>{nameOf(id)}{live && <em>written live by AI</em>}<i aria-label={`${round} of 2`}>{[0, 1].map((n) => <s key={n} className={n < round ? 'st-on' : undefined} />)}</i></small>
+      {round === 0
+        ? <p className="st-answer st-heard">{lines?.[0]}</p>
+        : <div key={round}><p className="st-said">You: {talk.you} <b className={talk.kind === 2 ? 'st-worse' : 'st-better'}>{talk.half ? 'Barely easier. You answered your fear.' : ['Easier to breathe', 'A little easier', 'Anxiety up'][talk.kind]}</b></p><Heard />{over && <p className="st-truth">At the start, {nameOf(id)} really said: <b>{lines?.[3]}</b></p>}</div>}
+      {over
+        ? <button type="button" onClick={endTalk}><Key>Space</Key><b>Walk on</b></button>
+        : <>{talk.order.map((kind, i) => <button key={round + replies[kind]} type="button" onClick={() => reply(i)}><Key>{i + 1}</Key><b>{replies[kind]}</b></button>)}{own && <OwnWords />}</>}
     </div>
   );
 }
@@ -223,10 +265,10 @@ function Replay() {
       <p className="st-rec">What really happened<i aria-label={`${index + 1} of ${replay.moments.length}`}>{replay.moments.map((_, n) => <s key={n} className={n <= index ? 'st-on' : undefined} />)}</i></p>
       {who && (
         <div key={'words' + index} className="st-words">
-          <small>{stayed ? 'You stopped for' : 'You walked around'} <b>{who.name}</b></small>
+          <small>{stayed ? 'You stopped for' : spoken[who.id] ? 'You pushed away' : 'You walked around'} <b>{who.name}</b></small>
           <p className="st-was">You heard: <s>{who.lines[0]}</s></p>
           <p className={'st-real' + (late || stayed ? ' st-on' : '')}>{who.lines[3]}</p>
-          {stayed && spoken[who.id] && <ul>{spoken[who.id].map((s) => <li key={s.you}><b>{s.you}</b>{s.heard}</li>)}</ul>}
+          {spoken[who.id] && <ul>{spoken[who.id].map((s) => <li key={s.you}><b>{s.you}</b>{s.heard}</li>)}</ul>}
         </div>
       )}
       <div className="st-skips">

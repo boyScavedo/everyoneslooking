@@ -168,3 +168,21 @@ body:has(.st-title) .wh-say { opacity: 0; }
 .st-said b { margin-left: 8px; font-weight: 700; }
 .st-better { color: #1f7a5c; }
 .st-worse { color: #c4135a; }
+
+
+/* He hears it wrong until he holds still. */
+.st-talk .st-listen { display: block; padding: 6px 0 12px; border: 0; touch-action: none; user-select: none; }
+.st-talk .st-listen:hover { transform: none; color: inherit; }
+.st-listen .st-answer { display: block; min-height: 2.4em; margin-bottom: 8px; }
+.st-listen .st-answer b { display: inline; font: inherit; color: #1f7a5c; }
+.st-listen .st-answer i { color: #a01148; font-style: normal; }
+.st-listen small { position: relative; display: block; padding-bottom: 12px; font: 600 15px/1.2 system-ui, sans-serif; opacity: 1; }
+.st-listen small s { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; border-radius: 4px; background: #1f7a5c; transform-origin: left; }
+.st-talk form { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid #e2d8c4; pointer-events: auto; }
+.st-talk input { flex: 1; min-width: 0; padding: 9px 14px; border: 2px solid #22303c; border-radius: 10px; background: #fff; color: #22303c; font: 600 19px/1.2 var(--font-baloo), system-ui, sans-serif; }
+.st-talk form button { width: auto; padding: 9px 18px; border: 0; border-radius: 10px; background: #ff2e7e; color: #fff; font: 700 19px/1.2 var(--font-baloo), system-ui, sans-serif; }
+.st-talk form button:hover { color: #fff; transform: none; }
+.st-talk > .st-said { padding: 10px 0; }
+.st-talk h2 + p, .st-talk h2 ~ p { margin-bottom: 10px; font-size: 18px; line-height: 1.45; }
+.st-talk h2 ~ p b { display: inline; font: inherit; font-weight: 700; }
+.st-talk a { pointer-events: auto; color: #c4135a; font-weight: 700; }
