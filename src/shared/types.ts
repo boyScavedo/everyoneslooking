@@ -15,6 +15,22 @@ export interface Stranger {
   lines: [string, string, string, string];
 }
 
+type Three = [string, string, string];
+/** What the person says back, how fear hears it, and the last pair of lines. */
+export interface TalkNode {
+  said: string;
+  heard: string;
+  replies: Three;
+  then: Three;
+}
+/** Two choices deep. In every list 0 is honest, 1 is light, 2 pushes the person away. next[2] ends the talk at once. */
+export interface Talk {
+  lines: Stranger['lines'];
+  topic: string;
+  replies: Three;
+  next: [TalkNode, TalkNode, string];
+}
+
 export interface Ghost {
   strangerId: string;
   x: number;
