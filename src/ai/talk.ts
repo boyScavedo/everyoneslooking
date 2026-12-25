@@ -95,7 +95,7 @@ export const saySchema = obj({ tone: { type: 'string', enum: ['honest', 'light',
 
 const WORLD = `You write spoken lines for "Everyone's Looking", a gentle, funny game about social anxiety, set on a street in Nepal.
 A shy student in a pink flower shirt walks to class. When he is scared he hears friendly remarks as attacks.
-Everybody he meets wants one small, real thing that has nothing to do with him.
+Everybody he meets is a student at the same college. Everybody wants one small, real thing that has nothing to do with him.
 
 What he can say:
 - honest: he admits he is nervous, or something true and a bit embarrassing.

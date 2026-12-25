@@ -88,12 +88,14 @@ export function ghostFace() {
       [0.068, 0.33], [0.035, 0.358], [0.008, 0.29], [-0.026, 0.352], [-0.06, 0.32],
     ]),
   );
-  // The face of somebody he knows, hidden at first: round eyes, warm cheeks and a smile.
+  // The face of the drawings, hidden at first: for each side a round white, a pupil, a brow and a cheek, then a smile and a straight mouth.
   for (const s of [-1, 1]) {
-    face.add(oval('#14161C', s * 0.062, 0.478, 0.174, 0.036, 0.046));
-    face.add(oval('#FF9FB2', s * 0.106, 0.428, 0.172, 0.042, 0.026));
+    face.add(oval('#EFEAEE', s * 0.064, 0.484, 0.17, 0.088, 0.1));
+    face.add(oval('#14161C', s * 0.064, 0.481, 0.174, 0.042, 0.05));
+    face.add(oval('#14161C', s * 0.066, 0.553, 0.173, 0.072, 0.015, -s * 0.12));
+    face.add(oval('#F2788F', s * 0.112, 0.424, 0.171, 0.04, 0.024));
   }
-  face.add(smile(0.175));
+  face.add(smile(0.175), oval('#14161C', 0, 0.404, 0.175, 0.05, 0.014));
   face.children.slice(5).forEach((c) => { c.visible = false; });
   return face;
 }

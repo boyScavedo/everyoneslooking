@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
  * What he wears on top of character-male-a: school bag, collar, buttons, watch, laces, thick hair. Every piece is a block
  * with cut corners, like the model itself. Sizes are in the model's units (0.67 high) and in its rest pose, arms straight out.
  */
-const BONE = { legL: 1, legR: 2, torso: 3, armL: 4, armR: 5, head: 6 };
+export const BONE = { legL: 1, legR: 2, torso: 3, armL: 4, armR: 5, head: 6 };
 /** What a piece is made of. 0 is the model's own texture. */
 export const KIND = { cloth: 1, smooth: 2, hair: 3 };
 type V3 = [number, number, number];
@@ -20,14 +20,15 @@ function block(w: number, h: number, d: number, cut: number): THREE.BufferGeomet
   return g;
 }
 
-/** Joins the pieces to one mesh of the model. The model's own part gets kind 0. */
-function wear(base: THREE.BufferGeometry, list: (add: (bone: number, kind: number, colour: string, size: V3, at: V3, rot?: V3, cut?: number) => void) => void): THREE.BufferGeometry {
+export type Add = (bone: number, kind: number, colour: string, size: V3, at: V3, rot?: V3, cut?: number) => void;
+type Put = (bone: number, kind: number, colour: string, g: THREE.BufferGeometry) => void;
+/** Joins the pieces to one mesh of the model. The model's own part gets kind 0. add makes a block, put takes any shape without an index. */
+export function wear(base: THREE.BufferGeometry, list: (add: Add, put: Put) => void): THREE.BufferGeometry {
   const own = base.index ? base.toNonIndexed() : base.clone(), count = own.getAttribute('position').count, parts = [own];
   own.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(count * 4), 4));
   const names = Object.keys(own.attributes);
-  list((bone, kind, colour, size, at, rot = [0, 0, 0], cut = 0.012) => {
-    const g = block(...size, cut), n = g.getAttribute('position').count, c = new THREE.Color(colour);
-    g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...at));
+  const put: Put = (bone, kind, colour, g) => {
+    const n = g.getAttribute('position').count, c = new THREE.Color(colour);
     for (const name of names) {
       if (['position', 'normal', 'uv'].includes(name)) continue;
       const like = own.getAttribute(name), Kind = like.array.constructor as Float32ArrayConstructor, data = new Kind(n * like.itemSize);
@@ -38,7 +39,10 @@ function wear(base: THREE.BufferGeometry, list: (add: (bone: number, kind: numbe
     }
     g.clearGroups();
     parts.push(g);
-  });
+  };
+  list((bone, kind, colour, size, at, rot = [0, 0, 0], cut = 0.012) => {
+    put(bone, kind, colour, block(...size, cut).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...at)));
+  }, put);
   const whole = mergeGeometries(parts);
   parts.forEach((g) => g.dispose());
   return whole;
