@@ -6,7 +6,9 @@
 .ph-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 16px 10px; border-bottom: 1px solid #e6e9ed; }
 .ph-head b { display: block; font-size: 16px; line-height: 1.2; }
 .ph-head small { font-size: 13px; color: #5d6875; }
-.ph-face { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #fff; font: 700 13px/1 system-ui, sans-serif; }
+.art-head { display: block; width: 100%; height: 100%; }
+.art-head .art-blink { animation: none; }
+.ph-face { flex: none; display: grid; place-items: center; overflow: hidden; width: 26px; height: 26px; border-radius: 50%; color: #fff; font: 700 13px/1 system-ui, sans-serif; }
 .ph-head .ph-face { width: 36px; height: 36px; font-size: 16px; }
 .ph-gap { visibility: hidden; }
 .ph-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px 12px; overflow: hidden; }
@@ -40,26 +42,47 @@
 .ph-thought:empty { display: none; }
 .ph-bar { flex: none; width: 104px; height: 4px; margin: 6px auto 8px; border-radius: 2px; background: #17202b; }
 
-.ph-dock { position: absolute; right: 26px; bottom: 20px; transition: transform 0.46s cubic-bezier(0.2, 0.9, 0.22, 1); }
-.ph-dock.ph-shut { transform: translateY(calc(100% - 208px)); }
+/* In his pocket: only the top of it shows, tucked into the corner. Tab makes the same phone grow out of it. */
+.ph-dock { position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(14px + var(--safe-b)); transition: transform 0.5s cubic-bezier(0.2, 1.15, 0.3, 1); transform-origin: 100% 0; }
+.ph-dock.ph-shut { transform: translate(calc(8px + var(--safe-r)), calc(100% - 46px)) scale(0.42); }
+.ph-dock.ph-shut:hover { transform: translate(calc(8px + var(--safe-r)), calc(100% - 54px)) scale(0.42); }
+.ph-shut .ph .ph-status { height: 26px; }
+.ph-shut .ph::before { opacity: 0; }
 .ph-dock.ph-buzz { animation: ph-buzz 0.4s linear; }
 .ph-lock { z-index: 2; background: linear-gradient(170deg, #35506b, #7d6a86 45%, #d98a6a); color: #fff; transition: opacity 0.22s; }
 .ph-open .ph-lock { opacity: 0; pointer-events: none; }
-.ph-big { margin: 0; text-align: center; font: 600 54px/0.95 var(--font-baloo), system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-.ph-left { margin: 0 0 10px; text-align: center; font-size: 14px; }
-.ph-note { display: flex; gap: 9px; margin: 0 9px; padding: 9px 11px; border-radius: 17px; background: rgba(255, 255, 255, 0.93); color: #17202b; font-size: 13.5px; line-height: 1.3; animation: ph-in 0.34s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
-.ph-note span { min-width: 0; }
-.ph-note b { display: block; }
-.ph-tab { position: absolute; z-index: 4; top: -40px; right: 14px; pointer-events: auto; cursor: pointer; padding: 7px 12px; border: 0; border-radius: 10px; background: #fff; color: #17202b; font: 600 14px/1.2 system-ui, sans-serif; white-space: nowrap; }
-.ph-tab b { margin-left: 7px; padding: 1px 7px; border-radius: 9px; background: #d81b66; color: #fff; }
+.ph-big { margin: 0; text-align: center; font: 800 66px/0.86 var(--font-baloo), system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.ph-left { margin: 0 0 10px; text-align: center; font: 600 30px/1 var(--font-baloo), system-ui, sans-serif; }
+.ph-side { position: absolute; right: calc(146px + var(--safe-r)); bottom: calc(10px + var(--safe-b)); display: flex; align-items: center; gap: 10px; color: #fff; font: 600 14px/1.25 var(--font-baloo), system-ui, sans-serif; }
+.ph-side span { opacity: 0.75; }
+.ph-side .st-key { margin: 0 6px 0 0; }
+.ph-side .ph-ask { padding: 4px 10px 4px 4px; border-radius: 9px; background: #d81b66; opacity: 1; }
+.ph-side .ph-ask .st-key { box-shadow: none; }
+.ph-toast { box-sizing: border-box; max-width: 250px; margin: 0; padding: 7px 12px 5px; border-radius: 13px 13px 3px 13px; background: #fffaf0; color: #22303c; box-shadow: 0 4px 14px rgba(9, 14, 22, 0.25); animation: ph-pass 4.5s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.ph-toast b { color: #c4135a; }
+.ph-tab { position: absolute; z-index: 4; pointer-events: auto; cursor: pointer; border: 0; color: #22303c; font: 600 15px/1 var(--font-baloo), system-ui, sans-serif; white-space: nowrap; }
+.ph-open .ph-tab { top: -36px; right: 12px; padding: 4px 12px 4px 4px; border-radius: 9px; background: #fffaf0; }
+.ph-shut .ph-tab { inset: 0; border-radius: 44px; background: none; }
+.ph-shut .ph-tab span { opacity: 0; }
+.ph-tab b { position: absolute; top: -14px; left: -14px; min-width: 50px; box-sizing: border-box; padding: 10px 12px 4px; border-radius: 26px; background: #ff2e7e; color: #fff; font-size: 36px; font-weight: 800; }
 
-.hd-fear { position: absolute; left: 28px; top: 24px; width: 260px; color: #fff; text-shadow: 0 1px 8px rgba(9, 14, 22, 0.75); font-family: system-ui, sans-serif; }
-.hd-fear p { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 4px; font: 600 25px/1 var(--font-baloo), system-ui, sans-serif; }
-.hd-fear p span { font: 500 15px/1 system-ui, sans-serif; }
-.hd-track { height: 12px; border-radius: 6px; background: rgba(9, 14, 22, 0.55); overflow: hidden; }
-.hd-track div { height: 100%; border-radius: 6px; transform-origin: left; transition: transform 0.25s ease-out, background-color 0.4s; }
+/* The bar every player knows: his face in a frame and a bar that fills up. Dark outlines, so it reads on any street. */
+@property --fear { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+.hd-fear { position: absolute; left: calc(14px + var(--safe-l)); top: calc(12px + var(--safe-t)); display: flex; align-items: center; transition: --fear 0.25s ease-out; }
+.hd-face { position: relative; z-index: 1; box-sizing: border-box; width: 56px; height: 56px; border: 3px solid #1d2833; border-radius: 15px; overflow: hidden; background: #fff3d8; box-shadow: 0 0 0 2.5px #fffaf0, 0 4px 10px rgba(9, 14, 22, 0.45); }
+.hd-face svg { display: block; box-sizing: border-box; width: 50px; height: 50px; padding-top: 2px; }
+.hd-fear b { display: block; margin: 0 0 2px 13px; color: #fff; font: 800 17px/1 var(--font-baloo), system-ui, sans-serif; -webkit-text-stroke: 4px #1d2833; paint-order: stroke fill; }
+.hd-bar { position: relative; box-sizing: border-box; width: 184px; height: 22px; margin-left: -4px; border: 3px solid #1d2833; border-left: 0; border-radius: 0 11px 11px 0; overflow: hidden; background: #46525f; box-shadow: 0 0 0 2.5px #fffaf0, 0 4px 10px rgba(9, 14, 22, 0.45); }
+.hd-bar i, .hd-bar s { position: absolute; inset: 0; transform-origin: left; }
+/* The white piece shows how much was just lost or won */
+.hd-bar s { width: var(--had); background: #fff; transition: width 0.5s 0.35s ease-out; }
+.hd-bar i { width: var(--fear); background: linear-gradient(rgba(255, 255, 255, 0.45) 0 34%, transparent 34% 74%, rgba(29, 40, 51, 0.22) 74%), var(--tint); transition: background-color 0.3s; }
+.hd-bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 2px), rgba(29, 40, 51, 0.55) calc(25% - 2px) 25%); }
+.hd-loud .hd-face { animation: hd-beat 0.9s ease-in-out infinite; }
+@keyframes hd-beat { 0%, 45%, 100% { transform: scale(1); } 14% { transform: scale(1.1); } 26% { transform: scale(1.02); } 34% { transform: scale(1.08); } }
+@keyframes ph-pass { 0% { opacity: 0; transform: translateX(14px) scale(0.92); } 7%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; visibility: hidden; } }
 @keyframes ph-in { from { opacity: 0; transform: translateY(12px) scale(0.92); } }
 @keyframes ph-shy { 0%, 100% { translate: -1px; } 50% { translate: 2px; } }
 @keyframes ph-dot { 0%, 60%, 100% { transform: none; opacity: 0.45; } 30% { transform: translateY(-4px); opacity: 1; } }
 @keyframes ph-buzz { 0%, 100% { translate: 0; } 20%, 60% { translate: -3px; } 40%, 80% { translate: 3px; } }
-@media (prefers-reduced-motion: reduce) { .ph-row, .ph-note, .ph-dock.ph-buzz, .ph-dots i, .ph-stuck button, .ph-thought { animation: none !important; } .ph-dock { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ph-row, .hd-loud .hd-face, .ph-dock.ph-buzz, .ph-dots i, .ph-stuck button, .ph-thought { animation: none !important; } .ph-dock { transition: none; } }

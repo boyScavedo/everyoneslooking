@@ -192,23 +192,56 @@ test('random inputs: no NaN, anxiety stays 0..100', () => {
   }
 });
 
-test('three replies end a talk, honest ones cost now and give back at the end', () => {
-  for (const [kind, during, after] of [[0, 66, 36], [1, 56, 36], [2, 50, 42]]) {
-    const s = fresh();
-    put(s, 0, 30.5, 0);
-    step(s, mk({ action: true }), DT);
-    assert.equal(s.staying?.strangerId, 'kind1');
-    s.anxiety = 50;
-    answer(s, kind);
+const talkTo = (i, x) => {
+  const s = fresh();
+  if (x) s.player.x = x - 0.5;
+  put(s, i, x ? x : 30.5, 0);
+  step(s, mk({ action: true }), DT);
+  s.anxiety = 50;
+  s.elapsed = 0;
+  return s;
+};
+test('two kind replies end a talk: honest calms most and takes longest', () => {
+  for (const [kind, during, after, time] of [[0, 44, 32, 14], [1, 47, 38, 6]]) {
+    const s = talkTo(0);
     answer(s, kind);
     assert.equal(s.anxiety, during);
-    assert.equal(s.ghosts[0].clarity, 2);
+    assert.equal(s.ghosts[0].clarity, 1);
     assert.equal(answer(s, kind).at(-1).type, 'revealed');
-    assert.equal(s.anxiety, after);
-    assert.equal(s.ghosts[0].mode, 'human');
-    assert.equal(s.staying, null);
+    assert.deepEqual([s.anxiety, s.elapsed, s.ghosts[0].mode, s.staying], [after, time, 'human', null]);
     assert.deepEqual(answer(s, kind), [], 'nobody left to answer');
   }
+});
+test('answering before he has really heard them helps half as much', () => {
+  const s = talkTo(0);
+  answer(s, 0, true);
+  assert.equal(s.anxiety, 47);
+});
+test('pushing somebody away ends the talk and costs more than walking around', () => {
+  const s = talkTo(0);
+  const ev = answer(s, 2);
+  assert.deepEqual(ev.map((e) => e.type), ['breath', 'fled']);
+  assert.ok(s.anxiety > 50 + 12, 'got ' + s.anxiety);
+  assert.deepEqual([s.ghosts[0].mode, s.staying, s.phase], ['follow', null, 'street']);
+});
+test('Sita stays at the gate even when he pushes her away', () => {
+  const s = talkTo(7, 116.5);
+  assert.equal(answer(s, 2).at(-1).type, 'revealed');
+  run(s, mk({ moveX: 1 }), 3);
+  assert.equal(s.outcome, 'class');
+});
+test('from day two people of one place swap spots, in order and never too close', () => {
+  const at = (day, seed) => createRun({ seed, mode: 'story', strangers, progress: { ...progress, day } }).ghosts.map((g) => g.x);
+  assert.deepEqual(at(1, 1), at(1, 2));
+  const seen = new Set();
+  for (let seed = 1; seed < 60; seed++) {
+    const xs = at(2, seed), sorted = [...xs].sort((a, b) => a - b);
+    seen.add(xs.slice(0, 3).map((x) => sorted.indexOf(x)).join());
+    assert.equal(xs[7], 117);
+    assert.ok(Math.max(...xs.slice(0, 3)) < Math.min(...xs.slice(3, 5)) && Math.max(...xs.slice(3, 5)) < Math.min(...xs.slice(5, 7)));
+    sorted.slice(1).forEach((x, i) => assert.ok(x - sorted[i] > 5));
+  }
+  assert.equal(seen.size, 6);
 });
 test('walking out of a talk counts as avoiding', () => {
   const s = fresh();
@@ -217,12 +250,12 @@ test('walking out of a talk counts as avoiding', () => {
   assert.equal(leave(s)[0].type, 'fled');
   assert.equal(s.phase, 'street');
 });
-test('three replies at the gate open the way to class', () => {
+test('two replies at the gate open the way to class', () => {
   const s = fresh();
   s.player.x = 115.5;
   put(s, 7, 116.5, 0);
   step(s, mk({ action: true }), DT);
-  [2, 2, 2].forEach((k) => answer(s, k));
+  [0, 1].forEach((k) => answer(s, k));
   run(s, mk({ moveX: 1 }), 3);
   assert.equal(s.outcome, 'class');
 });

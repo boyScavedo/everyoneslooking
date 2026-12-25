@@ -1,17 +1,18 @@
 'use client';
-import { getTalk } from '../ai/client';
-import type { Talk } from '../ai/talk';
-import { AFTER, FEED, GATE_LINES, HELLOS, TALKS, endingOf, opening, quiet, strangers } from '../content/story';
+import { getSay, getTalks } from '../ai/client';
+import { TYPED, needsCare } from '../ai/talk';
+import { AFTER, AFTER_COLD, FEED, HELLOS, endingOf, opening, quiet, strangers } from '../content/story';
+import { TALKS } from '../content/talks';
 import { answer, corner, createRun, leave, step } from './sim/step';
 import type { Line } from '../content/story';
 import { crowd, crowdReset, crowdTick, greet } from './crowd';
 import { CLIP, pickMoments, writeChat } from './replay/replay';
-import type { ChatMessage, GameEvent, GameInput, GameState, Outcome, Progress, ReplayFrame, ReplayMoment } from '../shared/types';
+import type { ChatMessage, GameEvent, GameInput, GameState, Outcome, Progress, ReplayFrame, ReplayMoment, Talk, TalkNode } from '../shared/types';
 
 export { strangers };
 
-/** last is how yesterday ended. Sita asks about it in the morning. */
-export const progress: Progress & { last: Outcome | null; talks: Record<string, number> } = { version: 1, facesMet: [], fledLastRun: [], skills: [], classArrivals: 0, day: 1, last: null, talks: {} };
+/** last is how yesterday ended. Sita asks about it in the morning. notes is what he last said to each person. */
+export const progress: Progress & { last: Outcome | null; talks: Record<string, number>; notes: Record<string, { you: string; cold: boolean }> } = { version: 1, facesMet: [], fledLastRun: [], skills: [], classArrivals: 0, day: 1, last: null, talks: {}, notes: {} };
 /** How well he knows somebody, 0 to 1: every day they talk makes the next ghost of them less scary. */
 export const bond = (id: string): number => [0, 0.35, 0.6, 0.85, 1][Math.min(4, progress.talks[id] ?? 0)];
 
@@ -45,7 +46,9 @@ function blend(k: number, dt: number): void {
 }
 
 /** The reality replay after a run. The HUD, camera and sound read this. midX is the middle of his path in the clip. */
-export const replay = { outcome: 'home' as Outcome, met: 0, faces: 0, quiet: '', ending: 'home', fresh: [] as string[], finale: false, moments: [] as ReplayMoment[], index: 0, time: 0, midX: 0, chat: [] as ChatMessage[] };
+export const replay = { outcome: 'home' as Outcome, met: 0, faces: 0, quiet: '', ending: 'home', fresh: [] as string[], finale: false, moments: [] as ReplayMoment[], index: 0, time: 0, midX: 0, chat: [] as ChatMessage[], felt: true, mist: 0 };
+/** Bright day: the results, and the half of a replay that shows what was really said. */
+export const daylight = () => game.phase === 'results' || (game.phase === 'replay' && !replay.felt);
 let frames: ReplayFrame[] = [];
 let events: GameEvent[] = [];
 let sinceFrame = 0;
@@ -59,6 +62,7 @@ export function begin(): void {
   const { day, last, classArrivals: arrivals, facesMet } = progress;
   door.lines = opening({ day, last, arrivals, met: facesMet.map((id) => strangers.find((s) => s.id === id)?.name ?? 'Somebody'), pride: pride() });
   door.intro = 0;
+  writeAhead(); // the words are ready by the time he is dressed
 }
 /** How far "everyone's looking" has turned from a fear into something he likes, 0 to 1. Grows with everybody he knows and every arrival. */
 export function pride(): number {
@@ -84,27 +88,54 @@ function discover(id: string): void {
   try { localStorage.setItem(FOUND, JSON.stringify(found)); } catch { /* private window */ }
 }
 
-/** An open talk: three rounds, three things to say in each. The street waits. heard is the last answer. order mixes the replies, so he has to read them. */
-export const talk = { id: null as string | null, lines: TALKS.ram as Talk, live: false, round: 0, you: '', heard: '', order: [0, 1, 2], time: 0 };
-/** What he said in this run: honest, light, short. */
+const NEW_TALK = { live: false, round: 0, you: '', kind: 0, half: false, line: '', twisted: '', calm: 0, hold: false, node: null as TalkNode | null, over: false, order: [0, 1, 2], time: 0, typed: '' as '' | 'open' | 'wait' | 'none', care: false };
+/**
+ * An open talk, two choices deep. The street waits. line is what the person said, twisted is what fear made of it until he listens.
+ * order mixes the replies, so he has to read them. half: his last reply went to his fear and not to the person.
+ */
+export const talk = { ...NEW_TALK, id: null as string | null, tree: TALKS.ram[0] as Talk };
+/** What he said in this run: honest, light, cold. */
 let said = [0, 0, 0];
 /** What he and each person said to each other in this run. */
 export const spoken: Record<string, { you: string; heard: string }[]> = {};
 const mix = () => [0, 1, 2].sort(() => Math.random() - 0.5);
-let written = new Map<string, Talk>(); // talks the AI made during this run
-let asked = '';
-/** Asked for while he is still on his way to the person, so the words are ready. */
-function askTalk(id: string): void {
-  if (asked === id || written.has(id)) return;
-  asked = id;
-  const run = written;
-  const avoided = game.ghosts.filter((g) => g.mode === 'follow').length;
-  void getTalk({ id, day: Math.min(99, progress.day), fear: Math.round(game.anxiety), avoided, arrivals: Math.min(99, progress.classArrivals), known: progress.facesMet.includes(id) })
-    .then((t) => { if (t) run.set(id, t); else if (asked === id) asked = ''; });
+
+/** Which of the three saved talks fits. Sita counts the days he reached class. */
+const meetOf = (id: string) => Math.min(2, (id === 'sita' ? progress.classArrivals : progress.talks[id]) ?? 0) as 0 | 1 | 2;
+/** ok once the AI has answered, only then he can type his own words. */
+export const ai = { ok: false };
+let written: Record<string, Talk> = {}; // talks the AI wrote for this day
+let writtenOn = 0;
+let trees: Record<string, Talk> = {}; // the ones in use on this walk
+const asked = new Set<string>();
+/** Asks for the next three people in one call, long before he gets to them. About three calls a day. */
+function writeAhead(): void {
+  const line = [...game.ghosts].sort((a, b) => a.x - b.x);
+  const from = line.findIndex((g) => g.x > game.player.x && !asked.has(g.strangerId));
+  if (from < 0 || line[from].x - game.player.x > 30) return;
+  const ids = line.slice(from, from + 3).map((g) => g.strangerId).filter((id) => !asked.has(id)), day = progress.day;
+  ids.forEach((id) => asked.add(id));
+  void getTalks({ day: Math.min(99, day), people: ids.map((id) => ({ id, meet: meetOf(id), you: progress.notes[id]?.you ?? '', cold: !!progress.notes[id]?.cold })) }).then((made) => {
+    if (!made) return;
+    ai.ok = true;
+    if (writtenOn !== day) return;
+    Object.assign(written, made);
+    useWritten();
+  });
+}
+/** New words only for people he cannot hear yet, never in front of his eyes. */
+function useWritten(): void {
+  if (game.phase !== 'title' && game.phase !== 'street' && game.phase !== 'stay') return;
+  for (const g of game.ghosts) {
+    const id = g.strangerId, who = strangers.find((s) => s.id === id);
+    if (!written[id] || trees[id] || !who || g.mode === 'human' || g.mode === 'follow' || (game.phase !== 'title' && Math.abs(g.x - game.player.x) < 12)) continue;
+    trees[id] = written[id];
+    who.lines = written[id].lines;
+  }
 }
 function openTalk(id: string): void {
-  const made = written.get(id);
-  Object.assign(talk, { id, lines: made ?? TALKS[id], live: !!made, round: 0, you: '', heard: '', order: mix(), time: 0 });
+  const tree = trees[id] ?? TALKS[id][meetOf(id)];
+  Object.assign(talk, NEW_TALK, { id, tree, live: !!trees[id], order: mix() });
   view.player.speed = 0;
   keys.clear();
 }
@@ -113,18 +144,52 @@ function happened(now: GameEvent[]): void {
   now.forEach(emit);
   buzz(0, now);
 }
-export function say(pick: number): void {
-  if (!talk.id || talk.round >= 3 || talk.time < 0.35) return;
-  const kind = talk.order[pick], { replies, answers } = talk.lines.rounds[talk.round];
-  Object.assign(talk, { you: replies[kind], heard: answers[kind], round: talk.round + 1, order: mix(), time: 0 });
+const TWIST = 40; // above this fear he hears the wrong words
+const LISTEN = 1.3; // seconds of holding still until the real ones come through
+/** He holds still and listens: word by word the real sentence comes through. */
+function listening(dt: number): void {
+  talk.time += dt;
+  if (!talk.twisted) return;
+  talk.calm = Math.max(0, Math.min(1, talk.calm + (talk.hold || keys.has('Space') ? dt / LISTEN : -dt)));
+  if (talk.calm < 1) return;
+  talk.twisted = '';
+  game.anxiety = Math.max(0, game.anxiety - 4);
+  emit({ t: game.elapsed, type: 'breath', strangerId: talk.id!, good: true });
+}
+/** He said something. node is what follows, null ends the talk. */
+function react(you: string, kind: number, line: string, node: TalkNode | null): void {
+  const id = talk.id!, half = !!talk.twisted && kind !== 2, over = !node || kind === 2;
+  const now = answer(game, kind, half);
+  Object.assign(talk, { you, kind, half, line, node, over, round: talk.round + 1, twisted: !over && game.anxiety > TWIST ? node.heard : '', calm: 0, hold: false, order: mix(), time: 0, typed: '' });
   said[kind] += 1;
-  (spoken[talk.id] ??= []).push({ you: talk.you, heard: talk.heard });
-  happened(answer(game, kind));
+  (spoken[id] ??= []).push({ you, heard: line });
+  progress.notes[id] = { you, cold: kind === 2 };
+  happened(now);
+}
+export function say(pick: number): void {
+  if (!talk.id || talk.over || talk.care || talk.time < 0.35) return;
+  const kind = talk.order[pick], { node, tree } = talk;
+  if (node) return react(node.replies[kind], kind, node.then[kind], null);
+  const next = tree.next[kind];
+  react(tree.replies[kind], kind, typeof next === 'string' ? next : next.said, typeof next === 'string' ? null : next);
+}
+/** Words he typed himself. Without an answer from the AI nothing comes out, and the three replies are still there. */
+export function sayOwn(words: string): void {
+  const text = words.replace(/\s+/g, ' ').trim().slice(0, TYPED), { id, round, node, tree } = talk;
+  if (!id || talk.over || talk.typed === 'wait' || !text) return;
+  if (needsCare(text)) { talk.care = true; talk.typed = ''; return; } // these words stay here
+  talk.typed = 'wait';
+  void getSay({ id, meet: meetOf(id), line: node ? node.said : tree.lines[3], text }).then((a) => {
+    if (talk.id !== id || talk.round !== round || talk.over || talk.typed !== 'wait') return; // he went on without it
+    if (!a) { talk.typed = 'none'; return; }
+    talk.live = true;
+    react(text, a.tone, a.said, node ? null : a);
+  });
 }
 /** Closes a finished talk, or walks out of an open one. */
 export function endTalk(): void {
   if (!talk.id || talk.time < 0.35) return;
-  if (talk.round < 3) happened(leave(game));
+  if (!talk.over) happened(leave(game));
   talk.id = null;
   acc = 0;
   prev = spots();
@@ -161,7 +226,7 @@ function buzz(dt: number, now: GameEvent[]): void {
   for (const e of phone.closed ? [] : now) {
     if (e.type !== 'revealed' && e.type !== 'fled') continue;
     const who = strangers.find((s) => s.id === e.strangerId);
-    if (who) post(who.name, e.type === 'revealed' ? AFTER[who.id] : `I said "${who.lines[3]}" and he walked right around me`);
+    if (who) post(who.name, e.type === 'revealed' ? AFTER[who.id][meetOf(who.id)] : talk.id && talk.over ? AFTER_COLD : `I said "${who.lines[3]}" and he walked right around me`);
   }
 }
 
@@ -207,6 +272,7 @@ function loadProgress(): void {
     if (p?.version === 1 && Array.isArray(p.facesMet) && Array.isArray(p.fledLastRun) && Array.isArray(p.skills)) {
       Object.assign(progress, p);
       if (!progress.talks || typeof progress.talks !== 'object') progress.talks = {};
+      if (!progress.notes || typeof progress.notes !== 'object') progress.notes = {};
       for (const id of progress.facesMet) progress.talks[id] ||= 1; // saves from before talks were counted
     }
     const f = JSON.parse(localStorage.getItem(FOUND) ?? '[]') as string[];
@@ -221,13 +287,24 @@ export function startReplay(): void {
   replay.moments = pickMoments(frames, events, strangers);
   replay.chat = writeChat(events, strangers, replay.outcome);
   replay.index = 0;
-  replay.time = 0;
   replay.midX = game.player.x;
   game.staying = null;
-  game.ghosts.forEach((g) => { g.mode = 'human'; g.clarity = 3; g.size = 1; }); // by daylight everybody is a person
   fx.trauma = fx.kick = fx.freeze = 0;
   if (!replay.moments.length) return showResults();
   game.phase = 'replay';
+  after = null;
+  replay.mist = 1;
+  half(true);
+}
+/** Mist comes before a change and clears after it, so the picture never jumps and never flashes. */
+let after: (() => void) | null = null;
+export const beat = (felt: boolean): void => { after = () => half(felt); };
+export const nextMoment = (): void => { after = onward; };
+/** Every moment plays twice: how it felt, with ghosts in the grey, then how it was, with people by daylight. */
+function half(felt: boolean): void {
+  replay.felt = felt;
+  replay.time = 0;
+  game.ghosts.forEach((g) => Object.assign(g, felt ? { mode: 'approach', clarity: 0, size: 1.15 } : { mode: 'human', clarity: 3, size: 1 }));
   pose(0);
 }
 export function showResults(): void {
@@ -236,11 +313,14 @@ export function showResults(): void {
   game.player.running = false;
   view.player.speed = 0;
 }
+const FROM = 14; // the first frame shown, just before the two meet
+/** Seconds for each half. The second one has more to read. */
+export const BEAT = { felt: 2.8, real: 4.4 };
 /** Puts everyone where the recording had them. Plays by frame, because the therapist makes the clock jump. */
 function pose(dt: number): void {
   const m = replay.moments[replay.index], last = frames.length - 1;
   const start = frames.findIndex((x) => x.t >= m.from);
-  const f = Math.min(last, start + Math.min(CLIP, replay.time * 10));
+  const f = Math.min(last, start + Math.min(CLIP, FROM + replay.time * 10));
   const a = frames[Math.floor(f)], b = frames[Math.min(last, Math.floor(f) + 1)], k = f % 1;
   const v = view.player, ox = v.x, oz = v.z;
   Object.assign(game.player, a.player);
@@ -252,19 +332,26 @@ function pose(dt: number): void {
     g.z = a.ghosts[i].z + (b.ghosts[i].z - a.ghosts[i].z) * k;
   });
   replay.midX = (frames[start].player.x + frames[Math.min(last, start + CLIP)].player.x) / 2;
-  game.anxiety = m.reason === 'revealed' ? 20 : 80; // his face still shows the fear
+  game.anxiety = replay.felt ? 80 : m.reason === 'revealed' ? 20 : 60; // his face still shows the fear
 }
 function playReplay(dt: number): void {
   replay.time += dt;
-  // A talk stays longer on the screen, there is more to read.
-  if (replay.time < CLIP / 10 + (spoken[replay.moments[replay.index].strangerId ?? '']?.length ?? 0)) return pose(dt);
-  nextMoment();
+  pose(dt);
+  if (after) {
+    replay.mist = Math.min(1, replay.mist + dt / 0.4);
+    if (replay.mist < 1) return;
+    const go = after;
+    after = null;
+    return go();
+  }
+  replay.mist = Math.max(0, replay.mist - dt / 0.9);
+  if (replay.time > (replay.felt ? BEAT.felt : BEAT.real)) nextMoment();
 }
-export function nextMoment(): void {
+function onward(): void {
+  if (replay.felt) return half(false);
   if (replay.index + 1 >= replay.moments.length) return showResults();
   replay.index += 1;
-  replay.time = 0;
-  pose(0);
+  half(true);
 }
 
 const STEP = 1 / 60;
@@ -279,12 +366,18 @@ declare global {
   }
 }
 
+/** The thumb on a phone, read together with the keys. x and z go from -1 to 1. */
+export const touch = { x: 0, z: 0, run: false };
+/** The same as one press of Space or E on the street. */
+export function knock(): void { tapped = true; }
+export function sayHi(): void { if (!game.staying && greet(HELLOS)) game.anxiety = Math.max(0, game.anxiety - 3); }
+
 function readInput(): GameInput {
   const held = (a: string, b: string) => keys.has(a) || keys.has(b);
   return {
-    moveX: (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0),
-    moveZ: (held('KeyS', 'ArrowDown') ? 1 : 0) - (held('KeyW', 'ArrowUp') ? 1 : 0),
-    run: held('ShiftLeft', 'ShiftRight'),
+    moveX: (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0) + touch.x,
+    moveZ: (held('KeyS', 'ArrowDown') ? 1 : 0) - (held('KeyW', 'ArrowUp') ? 1 : 0) + touch.z,
+    run: held('ShiftLeft', 'ShiftRight') || touch.run,
     action: keys.has('Space') || tapped,
   };
 }
@@ -298,7 +391,7 @@ export function tick(dt: number): void {
   if (game.phase === 'title' || game.phase === 'results') return;
   if (game.phase === 'replay') return playReplay(dt);
   if (game.phase === 'ended' && (endT += dt) > END_HOLD) return startReplay();
-  if (talk.id) { talk.time += dt; return; }
+  if (talk.id) return listening(dt);
   acc += dt;
   while (acc >= STEP) {
     prev = spots();
@@ -312,8 +405,7 @@ export function tick(dt: number): void {
     if (over) saveProgress();
     acc -= STEP;
     buzz(STEP, now);
-    const next = game.ghosts.find((g) => g.mode !== 'human' && g.mode !== 'follow' && Math.abs(g.x - game.player.x) < 26);
-    if (next) askTalk(next.strangerId);
+    writeAhead();
     if (game.staying) { openTalk(game.staying.strangerId); acc = 0; prev = spots(); }
   }
   if (corner.at >= 0) corners.add(corner.at);
@@ -330,7 +422,8 @@ export function restart(thought = door.thought): void {
 }
 
 function newDay(): void {
-  strangers[strangers.length - 1].lines = GATE_LINES[Math.min(progress.classArrivals, GATE_LINES.length - 1)];
+  for (const s of strangers) s.lines = TALKS[s.id][meetOf(s.id)].lines;
+  trees = {};
   Object.assign(game, createRun({ seed: Math.floor(Math.random() * 1e9), mode: game.mode, strangers, progress, thought: door.thought }));
   frames = [];
   events = [];
@@ -343,8 +436,8 @@ function newDay(): void {
   for (const id of Object.keys(spoken)) delete spoken[id];
   feedAt = 0;
   later = null;
-  written = new Map();
-  asked = '';
+  if (writtenOn !== progress.day) { writtenOn = progress.day; written = {}; asked.clear(); }
+  useWritten();
   sinceFrame = endT = 0;
   acc = 0;
   prev = spots();
@@ -355,6 +448,7 @@ function newDay(): void {
 }
 
 function onKeyDown(e: KeyboardEvent): void {
+  if (e.target instanceof HTMLInputElement && e.target.type === 'text') return; // he is typing
   if (game.phase === 'title' && door.intro >= 0 && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); if (!e.repeat) nextIntro(); return; }
   if ((e.code === 'Enter' || e.code === 'Space') && e.target instanceof HTMLButtonElement) return; // the button answers
   if (PREVENT.has(e.code)) e.preventDefault();
@@ -372,7 +466,7 @@ function onKeyDown(e: KeyboardEvent): void {
     else if (go && !door.page) begin();
   } else if (talk.id) {
     if (e.code === 'Escape') endTalk();
-    else if (talk.round < 3) { if (pick >= 0) say(pick); }
+    else if (!talk.over) { if (pick >= 0) say(pick); else if (/^(Digit|Numpad)4$/.test(e.code) && ai.ok) { e.preventDefault(); talk.typed = 'open'; } }
     else if (go) endTalk();
   } else if (game.phase === 'results') {
     if (go) nextMorning();
@@ -386,16 +480,18 @@ function onKeyDown(e: KeyboardEvent): void {
     if (e.code === 'KeyR') restart();
     else if (go && endT > 0.8) startReplay();
   } else if (e.code === 'Escape') { pause.on = true; door.page = ''; keys.clear(); }
-  else if (e.code === 'Space') tapped = true;
+  else if (e.code === 'Space') knock();
   else if (e.code === 'Tab' || e.code === 'KeyP') togglePhone();
-  else if (e.code === 'KeyE') { if (!game.staying && greet(HELLOS)) game.anxiety = Math.max(0, game.anxiety - 3); }
+  else if (e.code === 'KeyE') sayHi();
   else if (pick >= 0) text(pick);
 }
 
 /** Settings, erase everything: back to the first morning. */
 export function forget(): void {
   try { localStorage.removeItem(SAVE); localStorage.removeItem(FOUND); } catch { /* private window */ }
-  Object.assign(progress, { facesMet: [], fledLastRun: [], skills: [], classArrivals: 0, day: 1, last: null, talks: {} });
+  Object.assign(progress, { facesMet: [], fledLastRun: [], skills: [], classArrivals: 0, day: 1, last: null, talks: {}, notes: {} });
+  written = {};
+  asked.clear();
   found.length = 0;
   newDay();
 }

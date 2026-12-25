@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ghostFace, hideFeatures, scaredFace } from './face';
-import { ghostMaterial, markShirt, shirtMaterial } from './materials';
+import { dressHero, ghostMaterial } from './materials';
 
 const PERSON_HEIGHT = 1.75;
 
@@ -32,15 +32,10 @@ export function Person({ model, look = 'plain', clip = 'idle', time = 0, x, z, h
       child.frustumCulled = false;
       if (child.name === 'head-mesh') {
         if (look === 'ghost') child.geometry = hideFeatures(child.geometry, 0.37, 0.545);
-        if (look === 'shirt') child.geometry = hideFeatures(child.geometry, 0.37, 0.45);
       }
-      if (ghost) {
-        child.material = ghost;
-      } else if (look === 'shirt' && child.name === 'body-mesh') {
-        child.geometry = markShirt(child.geometry);
-        child.material = shirtMaterial(child.material as THREE.Material);
-      }
+      if (ghost) child.material = ghost;
     });
+    if (look === 'shirt') dressHero(object);
     const head = object.getObjectByName('head');
     if (head && look !== 'plain') {
       // Pin the face while the model is still in its rest pose.

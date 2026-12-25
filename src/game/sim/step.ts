@@ -14,7 +14,7 @@ const SEE = 10;
 const STAY_REACH = 2.2;
 const BODY = 0.35;
 const BLOCK = 1.15; // nobody walks through the person in his path
-const TALK_TIME = 4; // seconds of the morning each reply takes
+const REPLY_TIME = [7, 3, 3]; // seconds of the morning: the truth takes longer to say than a joke
 
 const CALM = 40; // anxiety one quiet corner can take away
 /** at is the quiet corner he stands in, or -1. left is what each one can still take away. */
@@ -29,15 +29,14 @@ interface Hidden {
   sideAt: number;
   leave: number; // seconds moving away without a break while staying
   rude: Set<string>; // ids of rude strangers, set by createRun
-  honest: number; // anxiety an honest reply costs
-  warm: number; // how much he gave in this talk
+  honest: number; // anxiety an honest reply takes away
   drain: number; // breath per second while running
   see: number;
   skills: Skill[];
 }
 
 // One run at a time: reset by createRun.
-let h: Hidden = { exhausted: false, prevAction: false, vx: 0, vz: 0, side: 0, sideAt: -1, leave: 0, rude: new Set(), honest: 8, warm: 0, drain: 20, see: SEE, skills: [] };
+let h: Hidden = { exhausted: false, prevAction: false, vx: 0, vz: 0, side: 0, sideAt: -1, leave: 0, rude: new Set(), honest: 6, drain: 20, see: SEE, skills: [] };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 // Anxiety changes always stay within 0 to 100.
@@ -69,13 +68,21 @@ export function createRun(opts: { seed: number; mode: Mode; strangers: Stranger[
     sideAt: -1,
     leave: 0,
     rude: new Set(opts.strangers.filter((s) => s.kind === 'rude').map((s) => s.id)),
-    honest: thought === 1 ? 11 : thought === 2 ? 5 : 8,
-    warm: 0,
+    honest: thought === 1 ? 4 : thought === 2 ? 9 : 6,
     drain: (thought === 0 ? 14 : 20) * (progress.skills.includes('longerBreath') ? 0.7 : 1),
     see: thought === 1 ? 7.5 : SEE,
     skills: progress.skills,
   };
-  const ghosts: Ghost[] = GHOST_X.map((x, i): Ghost => {
+  // The first day is always the same. Later people of one place swap spots, so no two mornings look alike.
+  const xs = [...GHOST_X];
+  if (progress.day > 1) for (const spots of [[0, 1, 2], [3, 4], [5, 6]]) {
+    for (let i = spots.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [xs[spots[i]], xs[spots[j]]] = [xs[spots[j]], xs[spots[i]]];
+    }
+    for (const i of spots) xs[i] += rand() * 6 - 3;
+  }
+  const ghosts: Ghost[] = xs.map((x, i): Ghost => {
     const { id } = opts.strangers[i];
     const ran = progress.fledLastRun.includes(id);
     // Someone he has met is a smaller ghost, and the first part of the sentence is already true.
@@ -120,21 +127,29 @@ function avoid(state: GameState, g: Ghost, events: GameEvent[]): void {
   events.push({ t: state.elapsed, type: 'fled', strangerId: g.strangerId });
 }
 
-/** He says something: 0 honest, 1 light, 2 short. Honest costs the most now and gives the most back at the end. The third one ends the talk. */
-export function answer(state: GameState, kind: number): GameEvent[] {
+/**
+ * He says something: 0 honest, 1 light, 2 pushes the person away. Honest calms him most and takes longest.
+ * Two replies finish a talk. Pushing away ends it at once and costs more than walking around, only Sita stays at her gate.
+ * unheard means he answered his fear and not the person: it helps half as much.
+ */
+export function answer(state: GameState, kind: number, unheard = false): GameEvent[] {
   const st = state.staying, g = state.ghosts.find((x) => x.strangerId === st?.strangerId);
   if (!st || !g) return [];
-  const { cycle } = st;
-  cycle.good += 1;
-  h.warm = (cycle.good === 1 ? 0 : h.warm) + [2, 1, 0][kind];
-  g.clarity = Math.min(3, g.clarity + 1) as Ghost['clarity'];
-  state.elapsed += TALK_TIME;
-  bump(state, [h.honest, 3, 0][kind] * g.size);
-  const events: GameEvent[] = [{ t: state.elapsed, type: 'breath', strangerId: g.strangerId, good: true }];
-  if (cycle.good < 3) return events;
+  const bad = kind === 2, gate = g === state.ghosts[GATE];
+  st.cycle.good += 1;
+  state.elapsed += REPLY_TIME[kind];
+  const events: GameEvent[] = [{ t: state.elapsed, type: 'breath', strangerId: g.strangerId, good: !bad }];
+  if (bad) {
+    bump(state, 12 * g.size - 8);
+    if (!gate) { avoid(state, g, events); return events; }
+  } else {
+    bump(state, -[h.honest, 3][kind] * (unheard ? 0.5 : 1));
+    g.clarity = Math.min(3, g.clarity + 1) as Ghost['clarity'];
+    if (st.cycle.good < 2) return events;
+    bump(state, h.rude.has(g.strangerId) ? -3 : -6);
+  }
   g.mode = 'human';
   g.clarity = 3;
-  bump(state, -(h.rude.has(g.strangerId) ? 3 : 8) - 5 * h.warm);
   state.staying = null;
   state.phase = 'street';
   events.push({ t: state.elapsed, type: 'revealed', strangerId: g.strangerId });

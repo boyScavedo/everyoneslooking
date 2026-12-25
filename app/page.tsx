@@ -14,7 +14,7 @@ export default function Page() {
   useEffect(() => listen(), []);
   useEffect(() => startSound(), []);
   return (
-    <main style={{ position: 'fixed', inset: 0, background: '#8FA0AE', overflow: 'hidden' }}>
+    <main style={{ position: 'fixed', inset: 0, background: '#8FA0AE', overflow: 'hidden', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none' }}>
       {/* isolate keeps the sentence boxes inside the scene under the story screens */}
       <div style={{ position: 'absolute', inset: 0, isolation: 'isolate' }}><GameScene /></div>
       {/* zoom, not transform: the text stays sharp and the layout still fills the window */}

@@ -30,6 +30,10 @@ Hibiscus pink with yellow flowers. Nothing else in the fog may be as saturated.
 - The feet fade out.
 - There is no separate ghost model.
 
+## People
+
+Everybody is a student. The looks (hair, skin, clothes, bag) are one table, `src/content/looks.ts`, read by the drawings and by the 3D people, so both always match. The blocky model stays and details are added on top (`src/world/students.ts`). Gestures, walks and ghost movement are in `src/world/motion.ts`.
+
 ## Camera
 
 - The camera sits in the direction (0, 5, 9) from him and always looks at him. Field of view 40. Its distance along that direction shrinks from 12 m when calm to 5.5 m at anxiety 100.
@@ -52,8 +56,8 @@ Check it against the list above. The task is R2-2 in [roles/2-visuals.md](roles/
 
 The HUD has at most 4 elements on screen:
 
-- Anxiety: one bar.
-- Breath: a ring around him.
+- Anxiety: his face and one bar, from green to red, like a health bar.
+- Breath: a small bar at his feet.
 - Clock: a phone lock screen.
 - Sentence: large text above the ghost.
 
@@ -66,6 +70,7 @@ The HUD has at most 4 elements on screen:
 
 ## Accessibility
 
+- No jump in brightness over the whole screen. Changes of light take a second or more.
 - Reduced motion turns off camera shake and pulse.
 - No information is given by colour alone.
 - Text contrast is at least 4.5:1.

@@ -28,6 +28,7 @@ The player walks to class while anxiety and the clock press on him.
 - View: 2.5D. A real 3D street, with a camera at a fixed angle that follows him. The player never controls the camera.
 - Controls while walking: WASD or arrow keys to walk, Shift to run, Space to talk. Space also knocks at the therapist's door.
 - Around the walk: Enter or Space starts the morning, 1, 2 or 3 picks a thought, Space skips the replay, Enter opens the next morning, R walks again at once, M mutes the sound.
+- On a touch screen: drag on the left side to walk, pull further to run, and tap the round button to talk. The phone and the pause button are tapped.
 - One run takes about 3 minutes. The clock shows ten minutes and runs for 180 real seconds.
 
 ## Street
@@ -88,9 +89,13 @@ Sita stands in the gate and cannot be avoided. Running past everybody ends at ho
 
 ## The talk
 
-Space near a ghost opens a talk and the street stops. A talk has three rounds. In each he picks one of three things to say with 1, 2 or 3, in mixed order, and the person answers. After the third Space goes on. Esc walks out, which counts as avoiding.
+Space near a ghost opens a talk and the street stops. A talk has two rounds. In each he picks one of three things to say with 1, 2 or 3, in mixed order, and the person answers. The first choice decides where the talk goes. A cold reply ends it. When the AI is available, 4 lets the player type their own words. Esc walks out, which counts as avoiding.
 
-The replies and answers are written by the AI while he walks up to the person. If no answer is ready in time, a saved talk is used (`TALKS` in `story.ts`). See [AI.md](AI.md).
+When anxiety is high he hears the answer the way fear hears it. Holding Space makes him listen until the real words come through. Answering before that helps half as much.
+
+Typed words about self-harm open a page with helplines instead, and are not sent anywhere.
+
+The replies and answers are written by the AI ahead of time, for the next people on his way. If no answer is ready in time, a saved talk is used (`TALKS` in `story.ts`). See [AI.md](AI.md).
 
 ## The phone
 
@@ -100,13 +105,13 @@ The phone shows the time left and the class group. Most messages have nothing to
 
 - Press Space within 2.2 m of a ghost. Movement stops, the talk opens and the street waits.
 - Every reply costs 4 s of the clock and makes one more part of the sentence true.
-- Mostly honest, mostly light or mostly short replies (60 %) lead to their own endings.
+- Mostly honest, mostly light or mostly cold replies (60 %) lead to their own endings.
 
 | Reply | Effect |
 |---|---|
-| Honest | Anxiety +8 times ghost size now, 10 more relief at the end |
-| Light | Anxiety +3 times ghost size now, 5 more relief at the end |
-| Short | Costs nothing, adds nothing. After any third reply the ghost is a person for good: anxiety -8 (rude -3) and the extra relief. Colour returns in a 10 m circle. |
+| Honest | Anxiety -4 |
+| Light | Anxiety -2 |
+| Cold | Anxiety +12 times ghost size. After any third reply the ghost is a person for good: anxiety -6 (rude -3), or no relief after two cold replies. Colour returns in a 10 m circle. |
 
 - Walking out in the middle of a talk counts as avoiding.
 - The ghost he is facing adds no anxiety by being near. The others do.
@@ -145,7 +150,7 @@ All three ends lead to the reality replay. Restart takes under 2 seconds.
 | Flee from any other stranger | 3 |
 | Reveal | 2 |
 
-- Each moment uses the same positions, but in bright daylight, from a high security-camera angle. Everyone is human, and the true sentences appear as subtitles.
+- Each moment is shown twice from the same positions: "In your head" (fog, ghost, what he heard), then "For real" (daylight, the person, what was really said). The picture fades slowly through mist between the two. It must never jump in brightness, because that hurts the eyes.
 - Escape on the street opens the pause menu, and the whole street waits.
 - The hero's face shows the moment: a smile when calm or after a talk, a gasp near a ghost, a sad mouth after walking around somebody, panic at high anxiety.
 - The street starts in fog under a low sun. The air clears with every day and every ending found, and the colours come back with every ending.
@@ -175,8 +180,8 @@ He has not been to class since the first day. Sita sat in front of him that day,
 | Key | Thought | Helps | Costs |
 |---|---|---|---|
 | 1 | "Everyone will stare." | Running drains 14 breath per second, not 20 | Starts at anxiety 20 |
-| 2 | "Head down. Don't look up." | Ghosts notice him at 7.5 m, not 10 m | Honest replies cost 11, not 8 |
-| 3 | "I'm scared. I'm going anyway." | Honest replies cost 5, not 8 | Starts at anxiety 10 |
+| 2 | "Head down. Don't look up." | Ghosts notice him at 7.5 m, not 10 m | Honest replies calm him by 2, not 4 |
+| 3 | "I'm scared. I'm going anyway." | Honest replies calm him by 6, not 4 | Starts at anxiety 10 |
 
 - **The gate.** The gate stranger is always Sita. The person he fears most is the one who waits for him. Her line changes with the number of times he reached class.
 - **Quiet achievements.** The results screen shows one small true line and never a score, for example "You went back to someone you ran from." or "You also went outside today."
@@ -235,7 +240,7 @@ stateDiagram-v2
 
 ## Menu, introduction and endings
 
-- The menu has Play, Endings and secrets, and Music (also key N). M mutes all sound.
+- The menu has Play, Endings and Settings. The grey students look at the pointer. Pointing at or tapping one shows what fear hears, then what that person really says, in colour. M mutes all sound.
 - The first day opens with four short introduction lines. Later days go straight to Sita's messages.
 - Seven endings, chosen by `endingOf()` in `src/content/story.ts`: the outcome, how many people he talked to, how often he reached class and how far he got. Five secrets. Found ones are kept in the browser.
 

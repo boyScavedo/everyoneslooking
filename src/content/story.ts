@@ -1,83 +1,32 @@
 import type { Outcome, Place, Stranger } from '../shared/types';
+import { TALKS } from './talks.ts';
 
 /**
  * The story, in words. lines[0] is what fear hears, lines[3] is what was really said.
  * Each sentence turns true step by step and keeps its words. The last stranger is always Sita at the gate.
  */
 export const strangers: Stranger[] = [
-  { id: 'ram', name: 'Ram', place: 'lane', modelId: 'character-male-b', kind: 'kind', lines: ['WHAT ARE YOU WEARING?!', 'What are you wearing?', 'You are wearing... that shirt.', 'I love that shirt! Where is it from?'] },
-  { id: 'bishnu', name: 'Bishnu', place: 'lane', modelId: 'character-male-c', kind: 'rude', lines: ['GET OUT OF MY WAY!', 'Get out of... my way.', "I'm... on my way.", "Move, I'm late. It's not about you."] },
-  { id: 'gita', name: 'Gita', place: 'lane', modelId: 'character-female-b', kind: 'kind', lines: ['LOOK AT YOU. ALONE AGAIN.', 'Look at you... alone.', 'You walk alone?', 'You walk alone? I go that way too.'] },
-  { id: 'anita', name: 'Anita', place: 'teaShop', modelId: 'character-female-d', kind: 'kind', lines: ["DON'T YOU DARE SIT HERE!", "Don't... sit there.", 'Sit here.', "Sit here, it's warmer. Tea is on me."] },
-  { id: 'hari', name: 'Hari', place: 'teaShop', modelId: 'character-male-d', kind: 'rude', lines: ['WHAT ARE YOU STARING AT?!', 'What are you staring at?', 'Are you staring at... the menu?', "You're blocking the menu. Two steps left."] },
-  { id: 'maya', name: 'Maya', place: 'college', modelId: 'character-female-c', kind: 'kind', lines: ['WE ARE ALL LAUGHING AT YOU!', 'We are all laughing.', 'We are laughing at... a photo.', "We're laughing at my old photo. Look!"] },
-  { id: 'suman', name: 'Suman', place: 'college', modelId: 'character-male-e', kind: 'kind', lines: ["YOU'RE GOING TO FAIL!", 'Going to fail.', "I'm going to fail.", "I'm going to fail. Did you study?"] },
-  { id: 'sita', name: 'Sita', place: 'college', modelId: 'character-female-a', kind: 'judge', lines: ['IS THAT REALLY YOU?!', 'Is that... really you?', 'It really is you.', "It really is you! I saved you a seat."] },
+  { id: 'ram', name: 'Ram', place: 'lane', modelId: 'character-male-b', kind: 'kind', lines: TALKS.ram[0].lines },
+  { id: 'bishnu', name: 'Bishnu', place: 'lane', modelId: 'character-male-c', kind: 'rude', lines: TALKS.bishnu[0].lines },
+  { id: 'gita', name: 'Gita', place: 'lane', modelId: 'character-female-b', kind: 'kind', lines: TALKS.gita[0].lines },
+  { id: 'anita', name: 'Anita', place: 'teaShop', modelId: 'character-female-d', kind: 'kind', lines: TALKS.anita[0].lines },
+  { id: 'hari', name: 'Hari', place: 'teaShop', modelId: 'character-male-d', kind: 'rude', lines: TALKS.hari[0].lines },
+  { id: 'maya', name: 'Maya', place: 'college', modelId: 'character-female-c', kind: 'kind', lines: TALKS.maya[0].lines },
+  { id: 'suman', name: 'Suman', place: 'college', modelId: 'character-male-e', kind: 'kind', lines: TALKS.suman[0].lines },
+  { id: 'sita', name: 'Sita', place: 'college', modelId: 'character-female-a', kind: 'judge', lines: TALKS.sita[0].lines },
 ];
-
-/** What Sita says at the gate, by the number of times he already reached class. */
-export const GATE_LINES: Stranger['lines'][] = [
-  strangers[7].lines,
-  ['YOU?! AGAIN?!', 'You? Again?', 'You again!', 'You again! I hoped you would come.'],
-  ['IS THAT YOUR PROJECT?!', 'Is that... your project?', 'That is your project!', "That's your project! So, what did you make?"],
-];
-
-export interface Round { replies: [string, string, string]; answers: [string, string, string] }
-/** Saved talks, three rounds each, used when no AI answer came in time. Reply 1 is honest, 2 is light, 3 is short. */
-export const TALKS: Record<string, { rounds: [Round, Round, Round] }> = {
-  ram: { rounds: [
-    { replies: ["Is it that bad?", "A shirt. Allegedly.", "Clothes."], answers: ["Bad? No! I had to stop walking.", "Ha! Allegedly the best one here.", "Ha. Yes, I can see that."] },
-    { replies: ["I nearly changed it four times.", "It glows in the dark. Probably.", "It is new."], answers: ["Glad you lost that fight with yourself.", "Then we will find you in the fog.", "New and loud. I like it."] },
-    { replies: ["Sorry, I thought you were angry.", "My aunt picked it. I blame her.", "Uh. Thanks."], answers: ["Angry? I have wanted that shirt since you turned the corner!", "Then your aunt has better taste than both of us.", "Any time. Walk proud, pink shirt."] },
-  ] },
-  bishnu: { rounds: [
-    { replies: ["I did not see you, sorry.", "This street has two sides, you know.", "Oh."], answers: ["Nobody sees anybody at ten to ten.", "And I like this one.", "Yes, oh. Bus."] },
-    { replies: ["I get stuck when people shout.", "Do buses wait for angry people?", "I will move."], answers: ["I was not shouting. This is my face.", "They have not so far.", "Thanks. Seriously."] },
-    { replies: ["I froze. I do that.", "After you, boss.", "Sorry."], answers: ["Happens. Bus leaves in two minutes, so.", "Ha. Fine. That one was good.", "Yeah, yeah. Go on, you have places to be too."] },
-  ] },
-  gita: { rounds: [
-    { replies: ["Yes. I am scared of company.", "My friends are invisible.", "Mostly."], answers: ["Me too, before nine. After nine I like it.", "Tell them hi from me.", "Mostly alone, or mostly walking?"] },
-    { replies: ["I practise sentences while I walk.", "I was racing that pigeon.", "I like quiet."], answers: ["What did you practise for today?", "The pigeon is winning, sorry.", "Then we skip the small talk."] },
-    { replies: ["I walk alone because it is easier.", "Only if you walk slowly.", "Okay."], answers: ["Same. We can be quiet together.", "I am the slowest person in this town. Perfect.", "Okay! See you on this path, then."] },
-  ] },
-  anita: { rounds: [
-    { replies: ["Did I do something wrong?", "Is this chair famous?", "Sorry."], answers: ["No, no. That one has a broken leg.", "Three people fell off it. So, yes.", "For what? You saved the chair."] },
-    { replies: ["Everyone looks when I sit down.", "I will stand like a lamp.", "I can stand."], answers: ["They look at the tea, dear. It is hot.", "We have a lamp. Sit.", "You can. But why would you?"] },
-    { replies: ["I never know where to sit.", "Is the tea a trap?", "I have class."], answers: ["Nobody does. We all just pick a chair and pretend.", "Yes. You will come back every day. It works on everyone.", "Then tomorrow. This chair stays warm."] },
-  ] },
-  hari: { rounds: [
-    { replies: ["I was not staring, I was lost.", "At greatness, obviously.", "Nothing."], answers: ["Lost at a menu. Been there.", "Then look at the samosas.", "Nothing costs nothing. Read the menu."] },
-    { replies: ["Ordering out loud scares me.", "Do you guard this menu?", "I am going."], answers: ["Just point. I point every day.", "Somebody has to.", "Go, go. No, left. LEFT."] },
-    { replies: ["I was looking at the ground.", "What is good here?", "Oh. Moving."], answers: ["Well, the ground is not on the menu.", "The samosa. Do not tell the others, they run out.", "Good. See? Easy."] },
-  ] },
-  maya: { rounds: [
-    { replies: ["Please tell me it is not about me.", "I charge for being laughed at.", "Okay."], answers: ["You? No. Come here and look.", "What do you charge? I have ten rupees.", "Not okay! Come and look at this."] },
-    { replies: ["Laughing people make me want to run.", "Let me see the evidence.", "Who is that?"], answers: ["Run after this photo. It is worth it.", "Prepare yourself.", "That is ME. In class five."] },
-    { replies: ["I thought you laughed at me.", "Is that a real haircut?", "Nice photo."], answers: ["At you? No! Look at my hair in this. LOOK at it.", "My cousin did it. With kitchen scissors.", "You are too kind. It is a terrible photo."] },
-  ] },
-  suman: { rounds: [
-    { replies: ["I think so too, every day.", "Thanks, fortune teller.", "Maybe."], answers: ["Wait, really? You too?", "I was talking about myself, sadly.", "Maybe is better than my chances."] },
-    { replies: ["I did not sleep because of it.", "We could fail in alphabetical order.", "Is it hard?"], answers: ["Me neither. Three hours, maybe.", "Then I go after you. Good.", "Nobody knows. That is the scary part."] },
-    { replies: ["I am scared of it too.", "I studied the first page. Twice.", "A little."], answers: ["Really? You look so calm. I feel better now.", "That is one page more than me!", "A little is a lot today. Sit near me?"] },
-  ] },
-  sita: { rounds: [
-    { replies: ["I think so. I am not sure today.", "Depends. Who is asking?", "Hi Sita."], answers: ["Then I am sure enough for both of us.", "The person who kept your chair.", "Hi! You remembered my name."] },
-    { replies: ["I almost turned around at the tea yard.", "I met half the town on the way.", "I came."], answers: ["But look where you are standing.", "I heard. The group told me everything.", "You came. Look at that."] },
-    { replies: ["I almost went home.", "Does the seat have snacks?", "Hi."], answers: ["I know. You came anyway. Come in.", "Half a biscuit. I was hungry, you were late.", "Hi. Come on, it is about to start."] },
-  ] },
-};
 
 export const PLACES: Record<Place, { name: string; thought: string }> = {
-  lane: { name: 'The park', thought: 'Just walk. Like a person who walks.' },
-  teaShop: { name: 'The tea yard', thought: 'Did they stop talking because of me?' },
-  college: { name: 'The college', thought: 'Everybody here already has a group.' },
+  lane: { name: 'The park', thought: 'Walk to class. Just that. Nobody has to notice.' },
+  teaShop: { name: 'The tea yard', thought: 'They looked up. Did they look up at me?' },
+  college: { name: 'The college', thought: 'So close. This is where I usually turn back.' },
 };
 
 /** The inner voice at the door. None is the right one, each changes the walk a little. */
 export const THOUGHTS = [
   { text: 'Everyone will stare.', effect: 'You start tense, but running costs less breath.' },
-  { text: "Head down. Don't look up.", effect: 'People notice you later, but honest words cost more.' },
-  { text: "I'm scared. I'm going anyway.", effect: 'You start a little tense, but honest words cost less.' },
+  { text: "Head down. Don't look up.", effect: 'People notice you later, but honest words help less.' },
+  { text: "I'm scared. I'm going anyway.", effect: 'You start a little tense, but honest words help more.' },
 ] as const;
 
 /** Sita's messages in the morning. She remembers yesterday. */
@@ -94,15 +43,15 @@ export function morning(o: { day: number; arrivals: number; last: Outcome | null
 }
 
 export const CAPTIONS = {
-  quiet: 'Nobody here. I can breathe for a second.',
-  quietDone: 'Okay. I have hidden here long enough.',
-  revealed: 'Oh. That was a nice thing to say.',
-  revealedRude: "Okay, rude. I'm still standing though.",
-  fled: 'I walked around them and now I feel worse.',
-  missed: 'Lost it. Try the next breath.',
+  quiet: 'No one can see me here. Breathe.',
+  quietDone: 'Class will not come to me. Go.',
+  revealed: 'Oh. They were being nice. I heard it all wrong.',
+  revealedRude: "They're grumpy. That is not the same as hating me.",
+  fled: 'I got away. So why does it feel worse?',
+  missed: 'That came out wrong. Now it feels worse.',
   therapist: 'Come back whenever you want.',
   skill: 'You can run longer now.',
-  tense: 'My face is hot. Everybody can see it.',
+  tense: 'My face is hot. Everyone can tell.',
 };
 
 export const ENDINGS: Record<Outcome, string> = {
@@ -147,10 +96,10 @@ export function opening(o: { day: number; arrivals: number; last: Outcome | null
 }
 
 export const INTRO = [
-  'You went to college once. You sat at the back, said nothing and left early.',
-  'That was two weeks ago. Every morning since, you have put your shoes on and taken them off again.',
-  'It is a ten minute walk. Past the park, past the tea yard, through the gate.',
-  'From far away, every person on that street sounds angry with you. Today you put on the pink shirt.',
+  'You went to class once. You sat at the back, said nothing and left early.',
+  'That was two weeks ago. Every morning since, you have tied your shoes and untied them again.',
+  'It is ten minutes on foot. The park, the tea yard, the gate. All of it full of people.',
+  'When you are scared, every voice sounds like it is against you. Today you are going anyway.',
 ];
 
 export interface Found { id: string; name: string; text: string; hint: string }
@@ -161,7 +110,7 @@ export const ENDING_LIST: Found[] = [
   { id: 'screen', name: 'Pink shirt on the screen', text: 'It was your turn to show a project. You turned the laptop around and they saw a street, some fog, and a boy in a pink shirt.', hint: 'Reach class on three days.' },
   { id: 'honest', name: 'Said it out loud', text: 'You told people you were scared, one after another, and every one of them nodded. By the gate it was just a thing about you, like the shirt.', hint: 'Reach class and be honest most of the time.' },
   { id: 'jokes', name: 'The funny one', text: 'Someone in the third row repeated your samosa joke. You heard them laugh and for once you knew exactly what about.', hint: 'Reach class with jokes.' },
-  { id: 'short', name: 'Few words', text: 'Okay. Hi. Thanks. That was the whole speech, spread over the whole street, and it got you all the way to a chair.', hint: 'Reach class saying as little as you can.' },
+  { id: 'short', name: 'Arms crossed', text: 'You pushed away half the street and your face was hot the whole way. Sita moved her bag for you anyway.', hint: 'Reach class while pushing people away.' },
   { id: 'gate', name: 'Ten steps short', text: 'You could read the notice board from where you turned around. You know how far it is now. It is not far.', hint: 'Go home from the college yard.' },
   { id: 'home', name: 'Shoes by the door', text: 'You closed the door and stood behind it for a while. The shoes are still on. That is new.', hint: 'Go home before the college.' },
   { id: 'late', name: 'Through the window', text: 'The door was shut. You watched them through the window, and Sita had put her bag on your chair.', hint: 'Run out of time.' },
@@ -170,9 +119,10 @@ export function endingOf(o: { outcome: Outcome; met: number; arrivals: number; x
   if (o.outcome === 'late') return 'late';
   if (o.outcome === 'home') return o.x >= 80 ? 'gate' : 'home';
   if (o.arrivals === 3) return 'screen';
-  if (o.met <= 2) return 'around';
   const all = o.said[0] + o.said[1] + o.said[2], most = o.said.findIndex((n) => n >= all * 0.6);
-  if (all && most >= 0) return ['honest', 'jokes', 'short'][most];
+  if (all && most === 2) return 'short'; // people he pushed away do not count as met
+  if (o.met <= 2) return 'around';
+  if (all && most >= 0) return ['honest', 'jokes'][most];
   return o.met >= 7 ? 'street' : 'seat';
 }
 export const SECRETS: Found[] = [
@@ -199,17 +149,20 @@ export const FEED: PhoneNote[] = [
   { x: 89, from: 'Sita', text: 'I see a pink shirt. is that you?', options: ['Yes, that is me.', 'No, different pink shirt.', 'Please do not wave.'], answers: ['knew it! I am coming down to the gate', 'ok, tell the other pink shirt to hurry', 'too late, I am waving'] },
   { x: 101, from: 'Sita', text: 'sir is here, phones away. I am at the gate, look for me', last: true },
 ];
-/** What each person writes in the group after he talked to them. */
-export const AFTER: Record<string, string> = {
-  ram: 'I need that pink shirt. he told me where it is from',
-  bishnu: 'missed my bus. whatever, next one in ten',
-  gita: 'found someone who walks as slowly as me',
-  anita: 'one more tea on my tab please',
-  hari: 'finally someone moved so I can read the menu',
-  maya: 'showed him The Photo. he was polite about it',
-  suman: 'at least one other person is scared of this test',
-  sita: 'he is here!!',
+/** What each person writes in the group after the first, second and every later talk. */
+export const AFTER: Record<string, [string, string, string]> = {
+  ram: ['going to buy a pink shirt. do not try to stop me', 'putting the shirt on again. third time today', 'who is bringing cake on friday. asking for two people'],
+  bishnu: ['missed my bus. whatever, next one in ten', 'how do you ask if a chair is free', 'puddle at the park gate. you have been told'],
+  gita: ['found someone who walks as slowly as me', 'the dog is called MOMO', 'momo says hi. he said it to my shoe'],
+  anita: ['the new tea has a first fan', 'pink shirt tea, 20 rupees, ask for the good chair', 'does anyone know a good name for a tea shop'],
+  hari: ['finally someone moved so I can read the menu', 'can see all of you now. sorry for you', 'who took the last samosa. it was a trick question, I did'],
+  maya: ['showed him The Photo. he was polite about it', 'two likes. TWO. thank you both', 'I need hands for a photo. only hands. do not make it weird'],
+  suman: ['at least one other person is scared of this test', 'library at four if anybody wants. no pressure. please', 'chapter five has a duck in it'],
+  sita: ['he is here!!', 'here again!! told you', 'project day. everybody sit down'],
 };
+
+/** What they write when he pushed them away. */
+export const AFTER_COLD = 'I tried to talk to the pink shirt guy. I think I said something wrong';
 
 /** What he thinks each time his thumb is over Send. The message never leaves the phone. */
 export const UNSENT = [
