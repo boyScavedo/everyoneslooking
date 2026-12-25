@@ -6,7 +6,7 @@ import { Hud } from './Hud';
 import { WorldHud } from './WorldHud';
 import type { HudState } from './hudState';
 import { FEED } from '../content/story';
-import { game, phone, pride, strangers, talk, text, togglePhone, view, pause } from '../game/run';
+import { game, phone, pride, replay, strangers, talk, text, togglePhone, view, pause } from '../game/run';
 import { useLive } from './useLive';
 
 // Prachi's HUD, fed by the real game.
@@ -49,6 +49,7 @@ export function LiveWorldHud() {
     wait.current = 0.1;
 
     let best = -1, near = HEAR;
+    if (game.phase === 'replay') best = game.ghosts.findIndex((g) => g.strangerId === replay.moments[replay.index]?.strangerId);
     game.ghosts.forEach((g, i) => {
       const human = g.mode === 'human';
       if (!human) since.current[i] = -1;

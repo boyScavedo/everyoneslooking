@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { game, onGameEvent, view } from '../game/run';
+import { game, onGameEvent, replay, view } from '../game/run';
 
 const PETALS = 160, PUFFS = 48, STREAKS = 10, BURST = 48, FLOAT = 6;
 const PINK = new THREE.Color('#FF2E7E'), YELLOW = new THREE.Color('#FFD93D');
@@ -84,7 +84,7 @@ export default function Effects() {
   }, [P, S, geos, mats, reduced]);
 
   useFrame((_, dt) => {
-    if (game.elapsed < last.current) { P.kind.fill(0); U.kind.fill(0); S.kind.fill(0); }
+    if (game.elapsed < last.current || (game.phase === 'replay' && replay.felt && replay.mist > 0.9)) { P.kind.fill(0); U.kind.fill(0); S.kind.fill(0); }
     last.current = game.elapsed;
     if (dust.current > 0) dust.current -= dt;
     else if (!reduced && game.player.running && view.player.speed > 0.5) {

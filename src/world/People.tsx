@@ -5,14 +5,16 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { bond, game, strangers, talk, view, onGameEvent } from '../game/run';
+import { bond, daylight, game, replay, strangers, talk, view, onGameEvent } from '../game/run';
 import { crowd } from '../game/crowd';
 import { circles, worn } from './cold';
-import { ghostFace, hideFeatures, scaredFace } from './face';
+import { LOOKS } from '../content/looks';
+import { ghostFace, scaredFace } from './face';
 import { dressHero, ghostMaterial } from './materials';
+import { GREETINGS, HABITS, Mover, POOL, RUNS, WALKS } from './motion';
+import { STUDENT_MODEL, studentMaterial, studentOf } from './students';
 
 const PERSON_HEIGHT = 1.75; // same people as Person.tsx: size, faces and ghost look
-const CHIN_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.22); // faces read from the high camera
 
 export function useClone(modelId: string, makeFace: () => THREE.Group) {
   const gltf = useGLTF('/models/people/' + modelId + '.glb');
@@ -59,23 +61,8 @@ export function useClone(modelId: string, makeFace: () => THREE.Group) {
     }
     next.setEffectiveTimeScale(rate);
   };
-  // The chin comes up on top of the clip. The clip's own pose is put back first, because the mixer skips still bones.
-  const pose = useMemo(() => {
-    const head = scene.getObjectByName('head'), own = head?.quaternion.clone();
-    const root = scene.getObjectByName('root');
-    let rootY = root?.position.y ?? 0;
-    // hop scales how high the clip throws the body up at each step.
-    return (dt: number, up: boolean, hop = 1) => {
-      if (head && own) head.quaternion.copy(own);
-      if (root) root.position.y = rootY;
-      mixer.update(dt);
-      if (root) { rootY = root.position.y; root.position.y = rootY * hop; }
-      if (!head || !own) return;
-      own.copy(head.quaternion);
-      if (up) head.quaternion.multiply(CHIN_UP);
-    };
-  }, [scene, mixer]);
-  return { scene, mixer, actions, play, pose, face: scene.userData.face as THREE.Group };
+  const mover = useMemo(() => new Mover(scene), [scene]);
+  return { scene, mixer, actions, play, mover, face: scene.userData.face as THREE.Group };
 }
 
 /** What his face says: fear 0 to 1, joy and sadness 0 to 1, gasp for a mouth that opens, look -1 to 1 for the eyes. Child order comes from scaredFace. */
@@ -106,10 +93,11 @@ const smooth = (a: number, b: number, v: number) => THREE.MathUtils.smoothstep(v
 // Metres he covers in one full cycle of each clip, from the leg swing of the model. Keeps the feet from sliding.
 const WALK_STRIDE = 1.6;
 const RUN_STRIDE = 2.7;
+const OPEN = 0.68; // two who talk stand a little open to the camera, like on a stage, so both faces show
 const easeOut = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 
 function Hero() {
-  const { scene, face, actions, pose } = useClone('character-male-a', scaredFace);
+  const { scene, face, actions, mixer, mover } = useClone(STUDENT_MODEL, scaredFace);
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const fear = useRef(0);
@@ -124,6 +112,7 @@ function Hero() {
   const squash = useRef(0);
   const wasSprint = useRef(false);
   const gait = useRef({ move: 0, run: 0, phase: 0, pitch: 0, pitchV: 0, bank: 0 });
+  const way = useRef({ walk: 0, run: 0, next: 0, on: 0, legs: 1 }); // which walk and run he is in now
 
   useEffect(() => {
     const was: [THREE.Mesh, THREE.BufferGeometry, THREE.Material | THREE.Material[]][] = [];
@@ -147,10 +136,11 @@ function Hero() {
     m.sadT -= h;
     let close = -1, best = 5;
     game.ghosts.forEach((g, i) => { const d = Math.hypot(view.ghosts[i].x - p.x, view.ghosts[i].z - p.z); if (g.mode !== 'human' && d < best) { best = d; close = i; } });
-    const glad = talk.id ? talk.round > 0 && talk.kind !== 2 : lvl < 70 && m.sadT <= 0 && (m.gladT > 0 || crowd.time > 0 || (lvl < 15 && close < 0));
+    const again = game.phase === 'replay', seen = again && !replay.felt;
+    const glad = talk.id ? talk.round > 0 && talk.kind !== 2 : seen ? lvl < 40 : lvl < 70 && m.sadT <= 0 && (m.gladT > 0 || crowd.time > 0 || (lvl < 15 && close < 0));
     m.joy += ((glad ? 1 : 0) - m.joy) * ease;
     m.sad += (((talk.id ? talk.round > 0 && talk.kind === 2 : m.sadT > 0 && lvl < 70) ? 1 : 0) - m.sad) * ease;
-    m.gasp += ((talk.id ? 0.4 : close >= 0 ? 1 - best / 5 : game.player.running ? 0.45 : 0) - m.gasp) * ease;
+    m.gasp += ((talk.id ? 0.4 : seen ? 0 : close >= 0 ? 1 - best / 5 : game.player.running ? 0.45 : 0) - m.gasp) * ease;
     const eyes = close >= 0 ? Math.sin(Math.atan2(view.ghosts[close].x - p.x, view.ghosts[close].z - p.z) - turn.current) : 0;
     m.look += (eyes - m.look) * ease;
     setFace(face, fear.current, m.joy, m.sad, m.gasp, m.look);
@@ -165,9 +155,9 @@ function Hero() {
     const sq = squash.current / 0.2;
     // In a stay he turns to the ghost. Otherwise he faces where he goes, a little toward the camera on the sides.
     const st = game.staying;
-    const facing = st?.strangerId ?? talk.id;
+    const facing = st?.strangerId ?? talk.id ?? (again && p.speed < 0.3 ? replay.moments[replay.index]?.strangerId : null);
     const idx = facing ? strangers.findIndex((s) => s.id === facing) : -1;
-    const want = idx >= 0 ? Math.atan2(view.ghosts[idx].x - p.x, view.ghosts[idx].z - p.z) : game.player.heading - 0.3 * Math.sin(game.player.heading);
+    const want = idx >= 0 ? OPEN * Math.atan2(view.ghosts[idx].x - p.x, view.ghosts[idx].z - p.z) : game.player.heading - 0.3 * Math.sin(game.player.heading);
     const turned = wrap(want - turn.current) * (1 - Math.exp(-13 * h));
     turn.current = wrap(turn.current + turned);
     // Legs: idle, walk and sprint blend by speed. The step moves on with the metres walked, so feet and ground agree.
@@ -176,7 +166,7 @@ function Hero() {
     if (go.move < 0.03 && moving) go.phase = 0;
     go.move += ((st || !moving ? 0 : smooth(0.1, 1.4, p.speed)) - go.move) * k;
     go.run += (smooth(2.8, 4.8, p.speed) - go.run) * k;
-    go.phase = (go.phase + (p.speed * Math.min(dt, 0.1)) / (WALK_STRIDE + (RUN_STRIDE - WALK_STRIDE) * go.run)) % 1;
+    go.phase = (go.phase + (p.speed * Math.min(dt, 0.1)) / (WALK_STRIDE * way.current.legs + (RUN_STRIDE - WALK_STRIDE * way.current.legs) * go.run)) % 1;
     for (const [name, weight] of [['idle', 1 - go.move], ['walk', go.move * (1 - go.run)], ['sprint', go.move * go.run]] as const) {
       const a = actions[name];
       if (!a.isRunning()) a.play().setEffectiveTimeScale(name === 'idle' ? 1 : 0);
@@ -203,7 +193,28 @@ function Hero() {
       const sx = (1 + 0.06 * sq) * breath;
       body.current.scale.set(sx, (1 - 0.08 * sq) * breath, sx);
     }
-    pose(dt, true, 1 - 0.6 * go.run * go.move); // the sprint clip hops half a metre, too much for a scared run
+    mover.start(mixer, dt, 1 - 0.6 * go.run * go.move); // the sprint clip hops half a metre, too much for a scared run
+    if (!REDUCED) {
+      // Every start and every few seconds he goes another way, picked by how he feels.
+      const w = way.current, f = fear.current, run = go.run > 0.5;
+      if (go.move > 0.05 && ((w.next -= h) <= 0 || run !== (w.run >= 0))) {
+        const list = run ? (m.joy > 0.5 ? [4, 4, 0] : f > 0.6 ? [1, 2, 3, 1] : [0, 2, 0, 3]) : m.joy > 0.5 ? [3, 7, 2] : f > 0.6 ? [1, 1, 4] : m.sad > 0.4 ? [4] : [6, 0, 1, 5, 6];
+        const pick = list[Math.floor(Math.random() * list.length)];
+        if (run) w.run = pick; else { w.run = -1; w.walk = pick; }
+        w.next = 5 + Math.random() * 7;
+        w.on = 0; // the new way eases in
+      }
+      if (go.move <= 0.05) w.next = 0;
+      w.on = Math.min(1, w.on + 2.6 * h);
+      const on = go.move * w.on;
+      w.legs += ((run ? 1 : 1 - (1 - WALKS[w.walk].legs) * w.on) - w.legs) * ease;
+      if (w.run >= 0) mover.gait(RUNS[w.run], on * go.run, t);
+      else mover.gait(WALKS[w.walk].draw, on * (1 - go.run), t);
+      const alone = go.move < 0.25 && !st;
+      mover.act(!alone ? POOL.none : talk.id ? POOL.answers : f > 0.6 ? POOL.afraid : m.joy > 0.5 ? POOL.glad : m.sad > 0.4 ? POOL.sad : POOL.calm, h, talk.id ? 1.6 : 1.3);
+      mover.carry(f, st ? st.cycle.progress : 0, 1 - 0.7 * go.move);
+    }
+    mover.finish(true, way.current.legs);
   });
 
   return (
@@ -216,7 +227,7 @@ function Hero() {
 }
 
 
-/** The mask softens with every good breath. Child order comes from ghostFace: socket, pupil, socket, pupil, mouth. */
+/** The mask softens with every good breath. Child order comes from ghostFace: socket, pupil, socket, pupil, mouth, then the friend. */
 function setCalm(face: THREE.Group, calm: number, friend: boolean) {
   face.children.forEach((c, i) => { c.visible = i < 5 !== friend; });
   for (const i of [0, 2]) {
@@ -226,6 +237,20 @@ function setCalm(face: THREE.Group, calm: number, friend: boolean) {
   }
   face.children[4].scale.y = 1 - 0.8 * calm;
   face.children[4].position.y = 0.385 * 0.8 * calm;
+}
+/** The drawn face, alive: it blinks, looks at him and laughs. look and up go from -1 to 1. */
+function setFriend(face: THREE.Group, t: number, look: number, up: number, glad: boolean) {
+  const f = face.children, blink = t % 3.7 < 0.13 || (t % 11.3 > 5 && t % 11.3 < 5.12) ? 0.08 : 1;
+  for (const s of [0, 1]) {
+    const [white, pupil, brow] = [f[5 + s * 4], f[6 + s * 4], f[7 + s * 4]], x = s ? 0.064 : -0.064;
+    white.scale.y = 0.1 * blink;
+    pupil.scale.y = 0.05 * blink;
+    pupil.position.x = x + 0.016 * look;
+    pupil.position.y = 0.481 + 0.012 * up;
+    brow.position.y = glad ? 0.566 : 0.553;
+  }
+  f[13].visible = glad;
+  f[14].visible = !glad;
 }
 
 /** Prachi's ghost material plus an opacity, so one ghost can step back alone. */
@@ -253,13 +278,11 @@ function revealHeight(s: number): number {
 
 function Stranger({ index }: { index: number }) {
   const s = strangers[index];
-  const { scene, face, mixer, play, pose } = useClone(s.modelId, ghostFace);
+  const { scene, face, mixer, play, mover } = useClone(STUDENT_MODEL, ghostFace);
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const ready = useRef(false);
-  const greeting = useRef(false);
   const greeted = useRef(false);
-  const original = useRef<Map<THREE.Mesh, THREE.Material | THREE.Material[]>>(new Map());
   const phase = useRef<'ghost' | 'reveal' | 'human'>('ghost');
   const sinceT = useRef(0); // seconds since the reveal began
   const visualHuman = useRef<boolean | null>(null);
@@ -272,51 +295,32 @@ function Stranger({ index }: { index: number }) {
   const tiltAmt = useRef(0);
   const swayAmt = useRef(0);
   const flinchT = useRef(0);
+  const style = WALKS[[0, 0, 1, 2, 4, 5, 1, 3][index]];
   const alpha = useRef(1);
   const mark = useRef<THREE.Mesh>(null);
-  const headOriginal = useRef<THREE.BufferGeometry | null>(null);
-  const headGhost = useRef<THREE.BufferGeometry | null>(null);
   const ghostMat = useMemo(() => fadingGhost(scene.userData.height, TINTS[index % TINTS.length]), [scene, index]);
   useEffect(() => () => ghostMat.dispose(), [ghostMat]);
 
-  const applyMaterials = (human: boolean) => {
-    scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh || m.parent === face) return;
-      m.material = human ? original.current.get(m)! : ghostMat;
-      if (m.name === 'head-mesh' && headGhost.current) m.geometry = human ? headOriginal.current! : headGhost.current;
-    });
-    face.visible = !human;
-  };
+  // The hero's own model, dressed as this student. The clone keeps the shapes of the file, so they are swapped before the first frame.
+  const meshes = useMemo(() => {
+    const body = scene.getObjectByName('body-mesh') as THREE.SkinnedMesh, head = scene.getObjectByName('head-mesh') as THREE.SkinnedMesh;
+    if (!scene.userData.dressed) {
+      const look = studentOf(LOOKS[s.id], body.geometry, head.geometry);
+      body.geometry = look.body;
+      head.geometry = look.head;
+      scene.userData.dressed = true;
+    }
+    return [body, head];
+  }, [scene, s.id]);
+  const applyMaterials = (human: boolean) => meshes.forEach((m) => { m.material = human ? worn(studentMaterial) : ghostMat; });
 
   useEffect(() => {
-    scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh || m.parent === face) return;
-      original.current.set(m, worn(m.material as THREE.Material));
-      if (m.name === 'head-mesh') {
-        headOriginal.current = m.geometry;
-        headGhost.current = hideFeatures(m.geometry, 0.37, 0.545);
-      }
-    });
     ready.current = true;
     const unsubscribe = onGameEvent((e) => {
       if (e.type === 'breath' && e.good && e.strangerId === s.id) flinchT.current = 0.25;
     });
-    const onFinished = (e: { action: THREE.AnimationAction }) => {
-      if (e.action.getClip().name !== 'emote-yes') return;
-      greeting.current = false;
-      play('idle');
-    };
-    mixer.addEventListener('finished', onFinished);
-    return () => {
-      unsubscribe();
-      mixer.removeEventListener('finished', onFinished);
-      ready.current = false;
-      headGhost.current?.dispose();
-      headGhost.current = null;
-    };
-  }, [scene, s.id]);
+    return () => { unsubscribe(); ready.current = false; };
+  }, [s.id]);
 
   useFrame((state, dt) => {
     const gh = game.ghosts[index];
@@ -329,7 +333,7 @@ function Stranger({ index }: { index: number }) {
     const p = view.player;
     const dist = Math.hypot(vg.x - p.x, vg.z - p.z);
     const human = gh.mode === 'human';
-    const day = game.phase === 'replay' || game.phase === 'results';
+    const day = daylight();
     const speed = Math.hypot(vg.x - ownX.current, vg.z - ownZ.current) / Math.max(dt, 1e-3);
     const goes = Math.atan2(vg.x - ownX.current, vg.z - ownZ.current);
     ownX.current = vg.x;
@@ -343,9 +347,10 @@ function Stranger({ index }: { index: number }) {
     ghostMat.uniforms.uOpacity.value = alpha.current;
     if (!REDUCED) ghostMat.uniforms.uTime.value = t;
     face.children.forEach((c) => { ((c as THREE.Mesh).material as THREE.Material).opacity = alpha.current; });
-    const known = bond(s.id);
+    const known = game.phase === 'replay' ? 0 : bond(s.id);
     calm.current += (Math.max(gh.clarity / 3, known) - calm.current) * (1 - Math.exp(-5 * h));
-    setCalm(face, calm.current, known >= 0.6);
+    const friend = visualHuman.current === true || known >= 0.6;
+    setCalm(face, calm.current, friend);
     ghostMat.uniforms.uKnown.value = known;
     ghostMat.uniforms.uRim.value.lerpColors(COLD_RIM, WARM_RIM, calm.current);
 
@@ -356,10 +361,9 @@ function Stranger({ index }: { index: number }) {
       flinchT.current = 0;
       calm.current = 0;
       greeted.current = false;
-      greeting.current = false;
     }
     // By daylight everybody is a person at once.
-    if (day && phase.current === 'ghost') { phase.current = 'human'; sinceT.current = 10; greeted.current = true; }
+    if (day && phase.current === 'ghost') { phase.current = 'human'; sinceT.current = 10; greeted.current = game.phase !== 'replay'; }
     if (human && phase.current === 'ghost') phase.current = 'reveal';
     if (phase.current !== 'ghost') sinceT.current += dt;
     if (phase.current === 'reveal' && sinceT.current >= 0.9) phase.current = 'human';
@@ -374,7 +378,7 @@ function Stranger({ index }: { index: number }) {
     }
     // Turn to the hero once revealed, otherwise to his heading.
     const walks = (day || phase.current === 'human') && speed > 0.3 && speed < 12;
-    const want = walks ? goes : onGround ? Math.atan2(p.x - vg.x, p.z - vg.z) : gh.heading * 0.55;
+    const want = walks ? goes : onGround ? (talk.id || game.phase === 'replay' ? OPEN : 1) * Math.atan2(p.x - vg.x, p.z - vg.z) : gh.heading * 0.55;
     turnT.current += wrap(want - turnT.current) * (1 - Math.exp(-6 * h));
     g.position.set(vg.x, 0, vg.z);
     g.rotation.y = turnT.current;
@@ -409,16 +413,23 @@ function Stranger({ index }: { index: number }) {
     b.rotation.x = tiltAmt.current + 0.2 * loom;
     b.rotation.z = Math.sin(t * 0.9 + index) * 0.08 * swayAmt.current;
 
-    if (phase.current === 'human' && !greeted.current) {
-      greeted.current = true;
-      greeting.current = true;
-      play('emote-yes', 1, true);
+    if (dist > 30) return; // far strangers do not need their clips
+    const yaw = wrap(Math.atan2(p.x - vg.x, p.z - vg.z) - turnT.current);
+    if (friend) setFriend(face, t + index * 1.3, Math.max(-1, Math.min(1, yaw * 1.4)), talk.id === s.id ? 0.4 : 0, dist < 9 && !(talk.id === s.id && talk.kind === 2));
+    play(walks ? 'walk' : 'idle', walks ? clampRate(speed / (WALK_STRIDE * style.legs)) : 0.6 + (index % 3) * 0.15);
+    // A ghost skips frames, so it never moves quite like a person.
+    const eerie = REDUCED || showHuman ? 0 : (1 - 0.75 * calm.current) * (1 - known);
+    mover.start(mixer, eerie > 0 ? mover.skip(dt, eerie) : dt);
+    if (!REDUCED && showHuman) {
+      if (!greeted.current && phase.current === 'human') { greeted.current = true; mover.now(GREETINGS[index]); }
+      const mine = talk.id === s.id;
+      mover.act(walks ? POOL.none : mine ? (talk.kind === 2 ? POOL.hurt : POOL.tells) : HABITS[index], h, mine ? 0.7 : 1.6);
+      if (walks) mover.gait(style.draw, 1, t + index);
+    } else if (eerie > 0) {
+      mover.haunt(index % 4, eerie, yaw, 1 - smooth(2.5, 7.5, dist), gh.mode === 'stay' || talk.id === s.id ? 1 : 0);
+      g.position.x += mover.glitch;
     }
-    if (!greeting.current || walks) {
-      if (walks) play('walk', clampRate(speed / 1.6));
-      else play('idle');
-    }
-    if (dist <= 30) pose(dt, !showHuman); // far strangers do not need their clips
+    mover.finish(!showHuman, showHuman && walks ? style.legs : 1);
   });
 
   return (
