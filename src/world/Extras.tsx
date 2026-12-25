@@ -7,7 +7,7 @@ import { found, game, view } from '../game/run';
 import { crowd } from '../game/crowd';
 import { corner } from '../game/sim/step';
 import { QUIET, pushOut } from '../game/sim/map';
-import { chill } from './cold';
+import { chill, worn } from './cold';
 import { hideFeatures } from './face';
 import { useClone } from './People';
 
@@ -117,7 +117,7 @@ function lookOf(model: string, body: THREE.SkinnedMesh, head: THREE.SkinnedMesh)
       return c;
     }));
     const cold = chill(body.material as THREE.Material, 'person');
-    looks.set(model, (look = { faced: join(head.geometry), blank: join(hideFeatures(head.geometry, 0.37, 0.545)), cold, warm: body.material as THREE.Material }));
+    looks.set(model, (look = { faced: join(head.geometry), blank: join(hideFeatures(head.geometry, 0.37, 0.545)), cold, warm: worn(body.material as THREE.Material) }));
   }
   return look;
 }
